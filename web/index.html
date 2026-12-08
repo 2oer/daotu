@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>道途</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="topbar">
+  <span id="brand">道途</span>
+  <span id="meta"></span>
+</header>
+
+<main id="app">
+  <!-- P1 标题 -->
+  <section class="page" data-page="title">
+    <h1 class="logo">道途</h1>
+    <p class="sub">九职业 · 二十一波 · 一场向死而生的远行</p>
+    <div class="col">
+      <button class="btn primary" id="btn-start">开始道途</button>
+      <button class="btn" id="btn-endless">踏入轮回</button>
+      <button class="btn ghost" id="btn-custom">干涉天道</button>
+    </div>
+    <form class="card hidden" id="custom-form">
+      <label>收益系数 <input type="number" id="f-income" value="3.00" step="0.01"></label>
+      <label>随机种子 <input type="number" id="f-seed" placeholder="留空则随机"></label>
+      <label>初始灵石 <input type="number" id="f-stones" value="0"></label>
+      <button type="submit" class="btn primary">以此入道</button>
+    </form>
+  </section>
+
+  <!-- P2 组队 -->
+  <section class="page" data-page="team">
+    <h2>组队 <small>出战固定 4 人，职业不可重复</small></h2>
+    <div id="team-slots" class="slots"></div>
+    <div id="team-grid" class="grid"></div>
+    <div class="col">
+      <button class="btn primary" id="btn-team-confirm">确认队伍</button>
+      <button class="btn ghost" id="btn-team-back">返回标题</button>
+    </div>
+  </section>
+
+  <!-- P3 技能配置 -->
+  <section class="page" data-page="loadout">
+    <h2>技能配置 <small>每人 4 主动 + 1 被动</small></h2>
+    <div id="loadout-tabs" class="tabs"></div>
+    <div id="loadout-body"></div>
+    <div class="col">
+      <button class="btn primary" id="btn-loadout-save">保存配置</button>
+      <button class="btn ghost" id="btn-loadout-back">返回</button>
+    </div>
+  </section>
+
+  <!-- P4 备战 -->
+  <section class="page" data-page="prep">
+    <h2 id="prep-title">备战</h2>
+    <div id="prep-body"></div>
+    <div class="col">
+      <button class="btn primary" id="btn-battle-start">开始战斗</button>
+      <button class="btn ghost" id="btn-prep-loadout">调整技能配置</button>
+    </div>
+  </section>
+
+  <!-- P5 战斗 -->
+  <section class="page battle" data-page="battle">
+    <div id="timeline" class="timeline"></div>
+    <div id="battle-hint" class="hint"></div>
+    <div class="battle-cols">
+      <div id="party" class="party"></div>
+      <div id="foes" class="foes"></div>
+    </div>
+    <div id="battle-actions" class="skills"></div>
+    <details id="log-wrap" class="log-wrap" open>
+      <summary>战斗日志</summary>
+      <div id="battle-log" class="log"></div>
+    </details>
+  </section>
+
+  <!-- P6 结算 -->
+  <section class="page" data-page="result">
+    <h2 id="result-title">结算</h2>
+    <div id="result-body"></div>
+    <div class="col" id="result-actions"></div>
+  </section>
+
+  <!-- P7 路线三选一 -->
+  <section class="page" data-page="route">
+    <h2>前路 <small>选择下一波</small></h2>
+    <div id="route-list" class="col"></div>
+  </section>
+
+  <!-- P8 拍卖会 -->
+  <section class="page" data-page="auction">
+    <h2>拍卖会 <small id="auction-stones"></small></h2>
+    <div class="row">
+      <label class="inline">强化对象 <select id="auction-member"></select></label>
+    </div>
+    <div id="auction-body" class="auction-list"></div>
+    <div class="col">
+      <button class="btn" id="btn-auction-refresh">免费刷新</button>
+      <button class="btn primary" id="btn-auction-leave">离开拍卖会</button>
+    </div>
+  </section>
+
+  <!-- P9 快照 -->
+  <section class="page" data-page="snapshot">
+    <h2>道途终章</h2>
+    <div id="snapshot-body"></div>
+    <div class="col">
+      <button class="btn primary" id="btn-snapshot-save">保存快照</button>
+      <button class="btn ghost" id="btn-snapshot-home">返回标题</button>
+    </div>
+  </section>
+
+  <!-- 轮回选档 -->
+  <section class="page" data-page="saves">
+    <h2>轮回选档</h2>
+    <div id="saves-body" class="col"></div>
+    <button class="btn ghost" id="btn-saves-back">返回标题</button>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-body">
+    <button class="modal-close" id="modal-close">关闭</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

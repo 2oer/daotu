@@ -1,0 +1,33 @@
+#AOCI-CODE-VOLUME: 1
+
+===/<repository>/===
+.gitattributes[FV2T]: F:声明全仓库文本文件以 LF 行尾检出，避免跨平台换行差异 | R:- | A:- | S:aoci init 生成；改成 CRLF 会让索引指纹与基线整体漂移
+AGENTS.md[SG5S]: F:AOCI 托管的 Agent 协作说明，规定索引维护与提交前检查流程 | R:- | A:- | S:只有 managed block 之外的内容可以手工编辑
+
+===/<repository>/.markdown-collab/===
+.mcp-server.json[FC3T]: F:Markdown 协作插件的 MCP 服务端配置，声明服务名与启动参数 | R:- | A:- | S:由插件生成，手改可能被覆盖
+
+===/<repository>/Design/===
+code-design.md[SG7L]: F:代码设计文档：把 thought.md 落成目录结构、数据模型、数值管线、战斗主循环、敌方决策、九职业钩子、肉鸽状态机与接口实现要点 | R:code:Design/thought.md,code:server/engine.py,code:server/runstate.py | A:- | S:规则冲突以 thought.md 为准；第 12 节规定实施顺序
+thought.md[SG9L]: F:道途的权威规则规格：伤害公式与取整、范围与排轴、九职业技能表、妖物与头目数值、随机数、肉鸽流程、页面与接口清单 | R:code:Design/code-design.md | A:- | S:2.1 伤害公式与 7.11 SplitMix64 是后端唯一依据；头目不吃 7.7 波次公式
+
+===/<repository>/data/===
+snapshots.json[PD3L]: F:快照存档：保存通关或放弃时的职业、技能配置、面板与法器增幅 | R:- | A:- | S:运行期由 runstate 追加，只保留永久部分，不含灵丹与战斗状态
+
+===/<repository>/server/===
+__init__.py[CG1T]: F:把 server 目录标记为 Python 包，使 python -m server.main 可用 | R:- | A:- | S:无业务逻辑
+api.py[AN8S]: F:REST 路由与接口实现：参数校验、runId 分发、统一 ok/error 响应体，并新增 continue 推进结算后的阶段 | R:code:server/runstate.py,code:server/engine.py | A:dispatch,handle,create_run,battle_action | S:战斗接口一律返回整份 state；RunError 与 BattleError 的 code 直接作为 HTTP 状态码，seq 不匹配返回 409
+catalog.py[FB9M]: F:只读静态配置：73 个主动技能、18 个被动、12 种妖物与技能池、9 个头目、灵丹法器三品阶与价格 | R:code:Design/thought.md | A:PROFESSIONS,SKILLS,MONSTERS,BOSSES,ENEMY_SKILLS,ITEM_DEFS | S:技能倍率是百分比小数；敌技统一按 攻击×倍率；妖物数值是第 1 波基准，成长在 runstate 计算
+damage.py[KB9S]: F:数值管线：有效基础值、加算减伤、乘算易伤与增伤、属性克制、护盾吸收与治疗 | R:code:server/models.py | A:effective_stat,total_reduce,effect_mult,damage_of,enemy_damage_of,apply_damage | S:全程向上取整；减伤同类加算上限 100%，易伤增伤按 key 分组先加算再乘算；敌方攻击不吃属性克制与法器灵丹
+enemy.py[DB8S]: F:敌方决策：性格权重随血量变化、固定 4 个随机数抽取行动/技能/目标/幅度、意图生成，以及最终头目阶段脚本 | R:code:server/rng.py,code:server/catalog.py | A:decide,decide_puppet,decide_final,choose_target | S:每次决策固定消耗 4k..4k+3 四个随机数，抽行动类型复用 r0；同一技能不可连续使用两次
+engine.py[AB9L]: F:战斗引擎：排轴、玩家提交与额外行动、范围展开、伤害结算、护盾与蓄力打断、复仇插入、最终头目三阶段与状态序列化 | R:code:server/damage.py,code:server/enemy.py,code:server/professions.py | A:Engine,advance,submit,deal_damage,_resolve,state | S:seq 单调递增且提交必须匹配；护盾只吸最终伤害，蓄力护盾在自身下次行动开始清零，打空即打断并附加经脉断裂；头目死亡连带杀死部下与傀儡
+main.py[ON6S]: F:HTTP 入口：ThreadingHTTPServer 托管 /api 与 web 静态文件，默认 8000 端口 | R:code:server/api.py | A:Handler,main | S:静态文件缺失时回退 index.html；API 响应不缓存
+models.py[CD7T]: F:数据模型：Effect/Skill/Actor 三个 dataclass，只存状态不做计算 | R:- | A:Effect,Skill,Actor | S:Effect.turns=-1 表示永久；Actor 同时承载角色与敌人，敌人用 element/personality/template/enemy_skills
+professions.py[DB8M]: F:九职业钩子：战斗开始、回合开始与结束、伤害后、技能后，实现资源池、剑气减伤、拳罡、刀芒、符箓五雷、血海化血、悬壶水位填充、蛊虫、阵法与谋划 | R:code:server/engine.py,code:server/damage.py | A:on_battle_start,on_turn_start,on_turn_end,after_damage,on_skill | S:悬壶水位填充单次最多恢复 80% 最大生命；化血把伤害转到血海且血海归零即死；蛊虫与阵法派生状态由 engine.sync_gu 与 refresh_arrays 重建
+rng.py[KR6T]: F:SplitMix64 无状态随机数：mix/derive/next64/uniform/pick，第 i 个输出只由种子与 i 决定 | R:- | A:mix,derive,next64,uniform,pick | S:权重先乘 1000 向上取整再抽取，避免浮点误差导致跨机器结果不同
+runstate.py[AB9L]: F:肉鸽状态机：组队与技能配置、波次与三选一生成、小怪与头目数值公式、拍卖会商品与购买、灵丹计时、快照存档与阶段迁移 | R:code:server/engine.py,code:server/catalog.py | A:Run,start_battle,continue_after_result,open_auction,save_snapshot,ensure_plan | S:普通波难度 0.9~1.4 由三选一给出，头目波固定 2.0 且只影响灵石；拍卖会后接三选一；灵丹每胜一场减 1 波并重建百分比加成
+
+===/<repository>/web/===
+app.js[AU8L]: F:前端单页逻辑：九个页面切换、接口调用、目标选择与整份 state 重绘 | R:code:web/index.html,code:server/api.py | A:newRun,renderBattle,submitAction,renderResult,renderAuction,renderLoadout | S:伤害数字由后端 previewDamage 提供，前端不计算；提交行动必须回传当前 seq；scope 为 self/ally_all/ally_group 时无需选目标
+index.html[FU6S]: F:九页面单页骨架：section[data-page] 容器、标题入口、组队槽、战斗区与弹层 | R:code:web/app.js,code:web/style.css | A:- | S:页面靠 data-page 与 .active 切换，新增页面需同步 app.js 的 go()
+style.css[FU4M]: F:浅色竖屏样式：480px 居中、血条与资源条、技能按钮、拍卖与路线卡片，阴/阳/调和三色区分 | R:- | A:- | S:竖屏优先，桌面只居中留白不放大

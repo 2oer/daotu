@@ -1,0 +1,514 @@
+[
+  {
+    "id": "auc-6",
+    "mode": "normal",
+    "wave": 6,
+    "team": [
+      {
+        "profession": "剑仙",
+        "skills": [
+          "sword_yujian",
+          "sword_gengjin",
+          "sword_kanshui",
+          "sword_xiaoqian"
+        ],
+        "passive": "jiangu",
+        "flatBonus": {},
+        "panel": {
+          "id": "p1",
+          "name": "剑仙",
+          "profession": "剑仙",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 900,
+          "ling": 900,
+          "speed": 75.0,
+          "damageReduce": 0.0,
+          "resource": "剑气",
+          "skills": [
+            "sword_yujian",
+            "sword_gengjin",
+            "sword_kanshui",
+            "sword_xiaoqian"
+          ],
+          "passive": "jiangu"
+        }
+      },
+      {
+        "profession": "武夫",
+        "skills": [
+          "wu_beng",
+          "wu_yun",
+          "wu_die",
+          "wu_xu"
+        ],
+        "passive": "quankai",
+        "flatBonus": {},
+        "panel": {
+          "id": "p2",
+          "name": "武夫",
+          "profession": "武夫",
+          "hp": 2100,
+          "maxHp": 2100,
+          "qi": 1100,
+          "ling": 630,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "拳罡",
+          "skills": [
+            "wu_beng",
+            "wu_yun",
+            "wu_die",
+            "wu_xu"
+          ],
+          "passive": "quankai"
+        }
+      },
+      {
+        "profession": "医者",
+        "skills": [
+          "yi_miao",
+          "yi_nang",
+          "yi_xuan",
+          "yi_zhen"
+        ],
+        "passive": "jishi",
+        "flatBonus": {},
+        "panel": {
+          "id": "p3",
+          "name": "医者",
+          "profession": "医者",
+          "hp": 2600,
+          "maxHp": 2600,
+          "qi": 750,
+          "ling": 850,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "悬壶",
+          "skills": [
+            "yi_miao",
+            "yi_nang",
+            "yi_xuan",
+            "yi_zhen"
+          ],
+          "passive": "jishi"
+        }
+      },
+      {
+        "profession": "天师",
+        "skills": [
+          "tian_daojian",
+          "tian_shenxiao",
+          "tian_xuantan",
+          "tian_yunzhuan"
+        ],
+        "passive": "wulei",
+        "flatBonus": {},
+        "panel": {
+          "id": "p4",
+          "name": "天师",
+          "profession": "天师",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 500,
+          "ling": 950,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "符箓",
+          "skills": [
+            "tian_daojian",
+            "tian_shenxiao",
+            "tian_xuantan",
+            "tian_yunzhuan"
+          ],
+          "passive": "wulei"
+        }
+      }
+    ],
+    "seed": 88
+  },
+  {
+    "id": "8658a209c034-1",
+    "mode": "normal",
+    "wave": 1,
+    "team": [
+      {
+        "profession": "剑仙",
+        "skills": [
+          "sword_yujian",
+          "sword_gengjin",
+          "sword_kanshui",
+          "sword_xiaoqian"
+        ],
+        "passive": "jiangu",
+        "flatBonus": {},
+        "panel": {
+          "id": "p1",
+          "name": "剑仙",
+          "profession": "剑仙",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 900,
+          "ling": 900,
+          "speed": 75.0,
+          "damageReduce": 0.0,
+          "resource": "剑气",
+          "skills": [
+            "sword_yujian",
+            "sword_gengjin",
+            "sword_kanshui",
+            "sword_xiaoqian"
+          ],
+          "passive": "jiangu"
+        }
+      },
+      {
+        "profession": "武夫",
+        "skills": [
+          "wu_beng",
+          "wu_yun",
+          "wu_die",
+          "wu_xu"
+        ],
+        "passive": "quankai",
+        "flatBonus": {},
+        "panel": {
+          "id": "p2",
+          "name": "武夫",
+          "profession": "武夫",
+          "hp": 2100,
+          "maxHp": 2100,
+          "qi": 1100,
+          "ling": 600,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "拳罡",
+          "skills": [
+            "wu_beng",
+            "wu_yun",
+            "wu_die",
+            "wu_xu"
+          ],
+          "passive": "quankai"
+        }
+      },
+      {
+        "profession": "医者",
+        "skills": [
+          "yi_miao",
+          "yi_nang",
+          "yi_xuan",
+          "yi_zhen"
+        ],
+        "passive": "jishi",
+        "flatBonus": {},
+        "panel": {
+          "id": "p3",
+          "name": "医者",
+          "profession": "医者",
+          "hp": 2600,
+          "maxHp": 2600,
+          "qi": 750,
+          "ling": 850,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "悬壶",
+          "skills": [
+            "yi_miao",
+            "yi_nang",
+            "yi_xuan",
+            "yi_zhen"
+          ],
+          "passive": "jishi"
+        }
+      },
+      {
+        "profession": "天师",
+        "skills": [
+          "tian_daojian",
+          "tian_shenxiao",
+          "tian_xuantan",
+          "tian_yunzhuan"
+        ],
+        "passive": "wulei",
+        "flatBonus": {},
+        "panel": {
+          "id": "p4",
+          "name": "天师",
+          "profession": "天师",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 500,
+          "ling": 950,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "符箓",
+          "skills": [
+            "tian_daojian",
+            "tian_shenxiao",
+            "tian_xuantan",
+            "tian_yunzhuan"
+          ],
+          "passive": "wulei"
+        }
+      }
+    ],
+    "seed": 2024
+  },
+  {
+    "id": "win-21",
+    "mode": "normal",
+    "wave": 21,
+    "team": [
+      {
+        "profession": "剑仙",
+        "skills": [
+          "sword_yujian",
+          "sword_gengjin",
+          "sword_kanshui",
+          "sword_xiaoqian"
+        ],
+        "passive": "jiangu",
+        "flatBonus": {},
+        "panel": {
+          "id": "p1",
+          "name": "剑仙",
+          "profession": "剑仙",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 900,
+          "ling": 900,
+          "speed": 75.0,
+          "damageReduce": 0.0,
+          "resource": "剑气",
+          "skills": [
+            "sword_yujian",
+            "sword_gengjin",
+            "sword_kanshui",
+            "sword_xiaoqian"
+          ],
+          "passive": "jiangu"
+        }
+      },
+      {
+        "profession": "武夫",
+        "skills": [
+          "wu_beng",
+          "wu_yun",
+          "wu_die",
+          "wu_xu"
+        ],
+        "passive": "quankai",
+        "flatBonus": {},
+        "panel": {
+          "id": "p2",
+          "name": "武夫",
+          "profession": "武夫",
+          "hp": 2100,
+          "maxHp": 2100,
+          "qi": 1100,
+          "ling": 600,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "拳罡",
+          "skills": [
+            "wu_beng",
+            "wu_yun",
+            "wu_die",
+            "wu_xu"
+          ],
+          "passive": "quankai"
+        }
+      },
+      {
+        "profession": "医者",
+        "skills": [
+          "yi_miao",
+          "yi_nang",
+          "yi_xuan",
+          "yi_zhen"
+        ],
+        "passive": "jishi",
+        "flatBonus": {},
+        "panel": {
+          "id": "p3",
+          "name": "医者",
+          "profession": "医者",
+          "hp": 2600,
+          "maxHp": 2600,
+          "qi": 750,
+          "ling": 850,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "悬壶",
+          "skills": [
+            "yi_miao",
+            "yi_nang",
+            "yi_xuan",
+            "yi_zhen"
+          ],
+          "passive": "jishi"
+        }
+      },
+      {
+        "profession": "天师",
+        "skills": [
+          "tian_daojian",
+          "tian_shenxiao",
+          "tian_xuantan",
+          "tian_yunzhuan"
+        ],
+        "passive": "wulei",
+        "flatBonus": {},
+        "panel": {
+          "id": "p4",
+          "name": "天师",
+          "profession": "天师",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 500,
+          "ling": 950,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "符箓",
+          "skills": [
+            "tian_daojian",
+            "tian_shenxiao",
+            "tian_xuantan",
+            "tian_yunzhuan"
+          ],
+          "passive": "wulei"
+        }
+      }
+    ],
+    "seed": 11
+  },
+  {
+    "id": "win-21",
+    "mode": "normal",
+    "wave": 21,
+    "team": [
+      {
+        "profession": "剑仙",
+        "skills": [
+          "sword_yujian",
+          "sword_gengjin",
+          "sword_kanshui",
+          "sword_xiaoqian"
+        ],
+        "passive": "jiangu",
+        "flatBonus": {},
+        "panel": {
+          "id": "p1",
+          "name": "剑仙",
+          "profession": "剑仙",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 900,
+          "ling": 900,
+          "speed": 75.0,
+          "damageReduce": 0.0,
+          "resource": "剑气",
+          "skills": [
+            "sword_yujian",
+            "sword_gengjin",
+            "sword_kanshui",
+            "sword_xiaoqian"
+          ],
+          "passive": "jiangu"
+        }
+      },
+      {
+        "profession": "武夫",
+        "skills": [
+          "wu_beng",
+          "wu_yun",
+          "wu_die",
+          "wu_xu"
+        ],
+        "passive": "quankai",
+        "flatBonus": {},
+        "panel": {
+          "id": "p2",
+          "name": "武夫",
+          "profession": "武夫",
+          "hp": 2100,
+          "maxHp": 2100,
+          "qi": 1100,
+          "ling": 600,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "拳罡",
+          "skills": [
+            "wu_beng",
+            "wu_yun",
+            "wu_die",
+            "wu_xu"
+          ],
+          "passive": "quankai"
+        }
+      },
+      {
+        "profession": "医者",
+        "skills": [
+          "yi_miao",
+          "yi_nang",
+          "yi_xuan",
+          "yi_zhen"
+        ],
+        "passive": "jishi",
+        "flatBonus": {},
+        "panel": {
+          "id": "p3",
+          "name": "医者",
+          "profession": "医者",
+          "hp": 2600,
+          "maxHp": 2600,
+          "qi": 750,
+          "ling": 850,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "悬壶",
+          "skills": [
+            "yi_miao",
+            "yi_nang",
+            "yi_xuan",
+            "yi_zhen"
+          ],
+          "passive": "jishi"
+        }
+      },
+      {
+        "profession": "天师",
+        "skills": [
+          "tian_daojian",
+          "tian_shenxiao",
+          "tian_xuantan",
+          "tian_yunzhuan"
+        ],
+        "passive": "wulei",
+        "flatBonus": {},
+        "panel": {
+          "id": "p4",
+          "name": "天师",
+          "profession": "天师",
+          "hp": 2000,
+          "maxHp": 2000,
+          "qi": 500,
+          "ling": 950,
+          "speed": 100,
+          "damageReduce": 0,
+          "resource": "符箓",
+          "skills": [
+            "tian_daojian",
+            "tian_shenxiao",
+            "tian_xuantan",
+            "tian_yunzhuan"
+          ],
+          "passive": "wulei"
+        }
+      }
+    ],
+    "seed": 11
+  }
+]
