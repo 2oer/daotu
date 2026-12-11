@@ -320,11 +320,11 @@ body.dock-collapsed .page.battle { padding-bottom: calc(64px + env(safe-area-ins
 .unit.dead { opacity: .32; filter: grayscale(.6); }
 .unit.dead .bar, .unit.dead .intent { display: none; }
 
-/* 受伤动画：友方红、敌方按属性金/蓝/棕，0.25s */
-.unit.hit-friend { animation: hit-friend .25s ease-out; }
-.unit.hit-yang { animation: hit-yang .25s ease-out; }
-.unit.hit-yin { animation: hit-yin .25s ease-out; }
-.unit.hit-harmony { animation: hit-harmony .25s ease-out; }
+/* 受伤动画：友方红、敌方按属性金/蓝/棕，0.45s */
+.unit.hit-friend { animation: hit-friend .45s ease-out; }
+.unit.hit-yang { animation: hit-yang .45s ease-out; }
+.unit.hit-yin { animation: hit-yin .45s ease-out; }
+.unit.hit-harmony { animation: hit-harmony .45s ease-out; }
 @keyframes hit-friend {
   from { background: #ffe1dd; border-color: #d9534f; }
   to { background: var(--card); border-color: var(--line); }
@@ -519,11 +519,18 @@ body.dock-collapsed .page.battle { padding-bottom: calc(64px + env(safe-area-ins
 .log-wrap { margin-top: 10px; }
 .log-wrap summary { font-size: 12px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 5px; }
 .log-wrap summary::before { content: "≡"; }
+.log-zoom {
+  margin-left: auto; border: 1px solid var(--line); background: transparent; color: var(--muted);
+  border-radius: 6px; padding: 1px 7px; font-size: 10px; font-family: inherit; cursor: pointer;
+}
+.log-zoom:active { background: #f0ece4; }
 .log { max-height: 132px; overflow-y: auto; font-size: 11.5px; line-height: 1.55; color: #4a443c; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 6px; }
 .log div { padding: 2px 0; border-bottom: 1px dashed #f0ebe1; }
 .log div:last-child { border-bottom: none; }
 .log div.hl { color: var(--accent); }
 .log div.dmg-line { color: var(--yang); }
+.log div.kill-line { color: #8c2f24; font-weight: 700; background: #fdf1ee; border-radius: 4px; padding: 2px 4px; }
+.log.log-full { max-height: 62vh; font-size: 13px; line-height: 1.7; margin-top: 4px; }
 
 /* ---------- 路线 / 拍卖 ---------- */
 .route-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
@@ -660,7 +667,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         <aside id="timeline" class="timeline"></aside>
       </div>
       <details id="log-wrap" class="log-wrap" open>
-        <summary>战斗日志</summary>
+        <summary><span>战斗日志</span><button id="log-zoom" class="log-zoom" type="button">放大 ⤢</button></summary>
         <div id="battle-log" class="log"></div>
       </details>
       <div id="party" class="party side"></div>
@@ -2423,8 +2430,9 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     }
 
     _on_death(actor, source) {
+      const killer = source && source.name ? source.name : "";
       if (actor.side === "enemy") {
-        this.log_text(`${actor.name} 被击破`);
+        this.log_text(killer ? `${actor.name} 被 ${killer} 击破` : `${actor.name} 被击破`);
         if (actor.extra.puppet) {
           if (this.final_boss && this.final_boss.alive) {
             for (const e of this.enemies_alive()) this.add_effect(e, "vulnerable", "傀儡被击破", 0.05, -1);
@@ -2433,12 +2441,15 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         } else {
           if (actor.extra.boss) {
             for (const e of this.enemies) {
-              if (e !== actor && e.alive) { e.alive = false; e.hp = 0; }
+              if (e !== actor && e.alive) {
+                e.alive = false; e.hp = 0;
+                this.log_text(`${e.name} 随头目溃散`);
+              }
             }
           }
         }
       } else {
-        this.log_text(`${actor.name} 阵亡`);
+        this.log_text(killer ? `${actor.name} 被 ${killer} 击倒阵亡` : `${actor.name} 阵亡`);
       }
     }
 
@@ -4910,12 +4921,32 @@ function renderBattle() {
   }
 
   const log = $("#battle-log");
-  log.innerHTML = (st.log || []).map((l) => {
-    const t = esc(l.text);
-    const cls = /伤害|斩|击|引爆/.test(l.text) ? "dmg-line" : (/阵|布/.test(l.text) ? "hl" : "");
-    return `<div class="${cls}">${t}</div>`;
-  }).join("");
+  log.innerHTML = logLines(st.log || []);
   log.scrollTop = log.scrollHeight;
+  const zoom = $("#log-zoom");
+  if (zoom) zoom.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    showLogModal(st.log || []);
+  };
+}
+
+/* 击杀/伤害/关键行高亮；放大日志复用同一套渲染 */
+const KILL_LINE = /击破|阵亡|溃散/;
+function logLines(lines) {
+  return lines.map((l) => {
+    const cls = KILL_LINE.test(l.text) ? "kill-line"
+      : (/伤害|斩|击|引爆/.test(l.text) ? "dmg-line" : (/阵|布/.test(l.text) ? "hl" : ""));
+    return `<div class="${cls}">${esc(l.text)}</div>`;
+  }).join("");
+}
+
+function showLogModal(lines) {
+  $("#modal-content").innerHTML = `<h2>战斗日志 <small>共 ${lines.length} 条</small></h2>
+    <div class="log log-full">${logLines(lines)}</div>`;
+  $("#modal").classList.remove("hidden");
+  const body = $("#modal-content .log-full");
+  if (body) body.scrollTop = body.scrollHeight;
 }
 
 function scopeLabel(sc, n = 0) {
@@ -4997,7 +5028,8 @@ function playHits(hits, actors) {
     unit.classList.add(cls);
     const num = el("span", "dmg-float " + (isPlayer ? "dmg-red" : (DMG_CLASS[h.element] || "dmg-harmony")), `-${h.amount}`);
     unit.appendChild(num);
-    setTimeout(() => { num.remove(); unit.classList.remove(cls); }, 1000);
+    setTimeout(() => unit.classList.remove(cls), 450);
+    setTimeout(() => num.remove(), 1000);
   }
 }
 

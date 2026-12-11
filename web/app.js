@@ -612,12 +612,32 @@ function renderBattle() {
   }
 
   const log = $("#battle-log");
-  log.innerHTML = (st.log || []).map((l) => {
-    const t = esc(l.text);
-    const cls = /伤害|斩|击|引爆/.test(l.text) ? "dmg-line" : (/阵|布/.test(l.text) ? "hl" : "");
-    return `<div class="${cls}">${t}</div>`;
-  }).join("");
+  log.innerHTML = logLines(st.log || []);
   log.scrollTop = log.scrollHeight;
+  const zoom = $("#log-zoom");
+  if (zoom) zoom.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    showLogModal(st.log || []);
+  };
+}
+
+/* 击杀/伤害/关键行高亮；放大日志复用同一套渲染 */
+const KILL_LINE = /击破|阵亡|溃散/;
+function logLines(lines) {
+  return lines.map((l) => {
+    const cls = KILL_LINE.test(l.text) ? "kill-line"
+      : (/伤害|斩|击|引爆/.test(l.text) ? "dmg-line" : (/阵|布/.test(l.text) ? "hl" : ""));
+    return `<div class="${cls}">${esc(l.text)}</div>`;
+  }).join("");
+}
+
+function showLogModal(lines) {
+  $("#modal-content").innerHTML = `<h2>战斗日志 <small>共 ${lines.length} 条</small></h2>
+    <div class="log log-full">${logLines(lines)}</div>`;
+  $("#modal").classList.remove("hidden");
+  const body = $("#modal-content .log-full");
+  if (body) body.scrollTop = body.scrollHeight;
 }
 
 function scopeLabel(sc, n = 0) {
@@ -699,7 +719,8 @@ function playHits(hits, actors) {
     unit.classList.add(cls);
     const num = el("span", "dmg-float " + (isPlayer ? "dmg-red" : (DMG_CLASS[h.element] || "dmg-harmony")), `-${h.amount}`);
     unit.appendChild(num);
-    setTimeout(() => { num.remove(); unit.classList.remove(cls); }, 1000);
+    setTimeout(() => unit.classList.remove(cls), 450);
+    setTimeout(() => num.remove(), 1000);
   }
 }
 

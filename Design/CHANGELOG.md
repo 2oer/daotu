@@ -1,10 +1,21 @@
 # 更新日志
 
-当前版本：**0.02alpha**（2026-12-11）
+当前版本：**0.1.0Released**（2026-12-11）
 
 记录已完成的功能与变更，便于回滚与迭代。倒序排列，最新在上。
 
 回滚基线：仓库当前只有根提交 `82d2a8d`（Python 服务端 + 九页面前端 + AOCI 索引）。2026-12-10 起 Python 端已整体移除，回滚该步可用 `git checkout 82d2a8d -- server data build`。此后的改为未提交状态，回滚时按条目恢复到对应文件/符号即可；`daotu.html` 一律由 `python build.py` 重新生成，禁止手改。
+
+---
+
+## 2026-12-11 · 版本 0.1.0Released：日志放大、击杀记录与 GitHub 发布
+
+- 版本号记录为 `0.1.0Released`：`VERSION` 与日志顶部同步；作为首个公开版本发布到 GitHub（账户 `2oer`），仓库描述「轻度rougue回合制html游戏_道途」，并补充 `README.md`。
+- 受击闪烁：时长由 0.25s 延长到 0.45s（伤害数字仍 1s 淡出），前端在 450ms 后移除闪烁类、1000ms 后移除数字。位置：`web/style.css` 的 `.unit.hit-*`、`web/app.js` 的 `playHits`。
+- 击杀记录：`_on_death` 在日志中写入击杀者（「X 被 Y 击破」/「X 被 Y 击倒阵亡」），头目死亡时其余敌人溃散也会逐条记录。位置：`standalone/engine.js` 的 `_on_death`。
+- 日志界面：击杀/阵亡行新增 `.kill-line` 高亮；日志标题栏新增「放大 ⤢」按钮，用弹窗展示全部日志（`.log-full`，最高 62vh），复用 `logLines` 渲染。位置：`web/index.html` 的日志区、`web/app.js` 的 `logLines`/`showLogModal`、`web/style.css`。
+- 验证：`node --check` 全过；`dt_batch`/`dt_batch3`/`dt_medic`/`dt_run` 回归全 PASS；浏览器实测击杀行高亮、放大弹窗可滚动查看全部日志、受击闪烁 0.45s。
+- 回滚：恢复 `_on_death` 原日志文案、移除 `log-zoom`/`logLines`/`showLogModal` 与 `.kill-line`/`.log-full` 样式、闪烁时长改回 0.25s，最后重新构建。
 
 ---
 

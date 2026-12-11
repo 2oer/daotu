@@ -255,8 +255,9 @@
     }
 
     _on_death(actor, source) {
+      const killer = source && source.name ? source.name : "";
       if (actor.side === "enemy") {
-        this.log_text(`${actor.name} 被击破`);
+        this.log_text(killer ? `${actor.name} 被 ${killer} 击破` : `${actor.name} 被击破`);
         if (actor.extra.puppet) {
           if (this.final_boss && this.final_boss.alive) {
             for (const e of this.enemies_alive()) this.add_effect(e, "vulnerable", "傀儡被击破", 0.05, -1);
@@ -265,12 +266,15 @@
         } else {
           if (actor.extra.boss) {
             for (const e of this.enemies) {
-              if (e !== actor && e.alive) { e.alive = false; e.hp = 0; }
+              if (e !== actor && e.alive) {
+                e.alive = false; e.hp = 0;
+                this.log_text(`${e.name} 随头目溃散`);
+              }
             }
           }
         }
       } else {
-        this.log_text(`${actor.name} 阵亡`);
+        this.log_text(killer ? `${actor.name} 被 ${killer} 击倒阵亡` : `${actor.name} 阵亡`);
       }
     }
 
