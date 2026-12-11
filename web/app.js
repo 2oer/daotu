@@ -134,13 +134,14 @@ function showProfession(name) {
     <div class="sk">
       <div class="top"><span class="nm">${esc(s.name)}</span>
         <span class="el ${esc(s.element)}">${esc(s.element)}</span></div>
-      <div class="stat">${esc(s.scope)} ｜ 技 ${Math.round(s.physRate * 100)}% ／ 法 ${Math.round(s.magicRate * 100)}% ｜ 时间 ${s.timeCost}</div>
+      <div class="stat">${scopeLabel(s.scope, s.scopeN)} ｜ 技 ${Math.round(s.physRate * 100)}% ／ 法 ${Math.round(s.magicRate * 100)}% ｜ 时间 ${s.timeCost}</div>
       <div class="desc">${esc(s.desc || "")}</div>
     </div>`).join("");
   const passives = p.passives.map((x) => `<div class="sk"><div class="nm">${esc(x.name)}</div><div class="desc">${esc(x.desc)}</div></div>`).join("");
   $("#modal-content").innerHTML = `
     <h2>${esc(name)} <small>${esc(p.role)}</small></h2>
     <div class="small muted">资源：${esc(p.resource)} ｜ 生命 ${p.hp} ｜ 气血 ${p.qi} ｜ 灵力 ${p.ling} ｜ 速度 ${p.speed}</div>
+    <h3>职业基础机制</h3><div class="sk prof-mechanic"><div class="desc">${esc(p.mechanic || "暂无说明")}</div></div>
     <h3>主动技能</h3>${skills}<h3>被动</h3>${passives}`;
   $("#modal").classList.remove("hidden");
 }
@@ -196,7 +197,7 @@ function renderLoadout() {
     node.innerHTML = `
       <div class="top"><span class="nm">${esc(s.name)}</span>
         <span class="el ${esc(s.element)}">${esc(s.element)}</span></div>
-      <div class="stat">${esc(s.scope)} ｜ 技 ${Math.round(s.physRate * 100)}% ／ 法 ${Math.round(s.magicRate * 100)}% ｜ 时间 ${s.timeCost}${s.cost && Object.keys(s.cost).length ? " ｜ 消耗 " + Object.entries(s.cost).map(([k, v]) => `${esc(k)}${v}`).join(" ") : ""}</div>
+      <div class="stat">${scopeLabel(s.scope, s.scopeN)} ｜ 技 ${Math.round(s.physRate * 100)}% ／ 法 ${Math.round(s.magicRate * 100)}% ｜ 时间 ${s.timeCost}${s.cost && Object.keys(s.cost).length ? " ｜ 消耗 " + Object.entries(s.cost).map(([k, v]) => `${esc(k)}${v}`).join(" ") : ""}</div>
       <div class="desc">${esc(s.desc || "")}</div>`;
     node.onclick = () => {
       const idx = chosen.skills.indexOf(s.id);
@@ -261,7 +262,7 @@ function renderPrep() {
 
   const team = p.team.map((m) => `
     <div class="enemy-line">
-      <span>${esc(m.profession)}${m.passive ? ` <span class="tag">${esc(m.passive)}</span>` : ""}</span>
+      <span>${esc(m.profession)}${m.passive ? ` <span class="tag">${esc(passiveName(m.passive))}</span>` : ""}</span>
       <span class="mono">生命 ${m.hp}/${m.maxHp} ｜ 气血 ${m.qi} ｜ 灵力 ${m.ling} ｜ 减伤 ${Math.round(m.damageReduce * 100)}%</span>
     </div>`).join("");
 
@@ -284,38 +285,203 @@ async function startBattle() {
 }
 
 /* ---------------------------------------------------------------- 战斗 */
-function unitNode(a, acting, selectableSide) {
-  const isPlayer = a.side === "player";
-  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : ""));
-  const cls = a.element ? `el ${esc(a.element)}` : "";
-  const intent = a.intent && a.intent.action === "attack"
-    ? `<div class="intent">意图 ${esc(a.intent.name || "攻击")} · <span class="dmg">${a.intent.damage}</span></div>`
-    : a.intent && a.intent.action === "defend"
-      ? `<div class="intent">意图 防御 · 护盾 ${a.intent.shield}</div>`
-      : a.intent && a.intent.action === "charge"
-        ? `<div class="intent">意图 蓄力${a.intent.long ? "（长）" : ""} · 护盾 ${a.intent.shield}</div>`
-        : a.intent && a.intent.action === "summon"
-          ? `<div class="intent">意图 召唤傀儡</div>`
-          : "";
-  let resHtml = "";
-  if (isPlayer) {
-    const resName = (S.catalog.professions[a.profession] || {}).resource || "";
-    const val = resName && a.resources ? a.resources[resName] : undefined;
-    if (val !== undefined) {
-      resHtml = `<div class="bar small"><i class="res" style="width:${pct(val, 1000)}%"></i></div>
-        <div class="nums"><span>${esc(resName)}</span><span>${val}</span></div>`;
+const INTENT_ICON = { attack: "⚔", defend: "🛡", charge: "✦", summon: "☾", buff: "↑", debuff: "↓" };
+const SKILL_TAG = {
+  zhen_buzhen: "阵盘+4", array_zhenji: "阵基", bamen: "引爆全部阵",
+};
+const ARRAY_ICON = { mihun: "迷", juling: "聚", shaji: "杀", huichun: "春", douzhuan: "斗", sancai: "才" };
+
+function intentHtml(a) {
+  const it = a.intent;
+  if (!it) return "";
+  const k = it.action || "attack";
+  if (k === "attack") return `<div class="intent k-attack"><span class="ic">${INTENT_ICON.attack}</span>意图 ${esc(it.name || "攻击")} · <span class="dmg">${it.damage}</span></div>`;
+  if (k === "defend") return `<div class="intent k-defend"><span class="ic">${INTENT_ICON.defend}</span>防御 · 护盾 ${it.shield}</div>`;
+  if (k === "charge") return `<div class="intent k-charge"><span class="ic">${INTENT_ICON.charge}</span>蓄力${it.long ? "（长）" : ""} · 护盾 ${it.shield}</div>`;
+  if (k === "summon") return `<div class="intent k-summon"><span class="ic">${INTENT_ICON.summon}</span>意图 召唤傀儡</div>`;
+  return "";
+}
+
+function passiveName(id) {
+  const pool = (S.catalog && S.catalog.passives) || {};
+  return (pool[id] && pool[id].name) || "";
+}
+
+/* 资源条：现有量/上限，溢出与“将转化为伤害”的部分用绿色标出 */
+function resBarHtml(a) {
+  const r = a.res;
+  if (!r) return "";
+  const overflow = Math.max(0, r.overflow || 0);
+  const convert = Math.max(0, Math.min(r.convert || 0, r.value));
+  const denom = Math.max(1, r.cap || 0, r.value + overflow);
+  const baseW = pct(Math.max(0, r.value - convert), denom);
+  const convW = pct(convert, denom);
+  const overW = pct(overflow, denom);
+  const capTick = r.cap > 0 && r.cap < denom ? `<span class="cap-tick" style="left:${pct(r.cap, denom)}%"></span>` : "";
+  let txt = `${esc(r.name)} ${r.value}${r.cap ? "/" + r.cap : ""}`;
+  if (overflow) txt += `<span class="res-over-n"> ｜溢 ${overflow}</span>`;
+  if (convert) txt += `<span class="res-over-n"> ｜${convert} 将转伤</span>`;
+  return `<div class="bar small">${capTick}<i class="res" style="width:${baseW}%"></i><i class="res-conv" style="width:${convW}%"></i><i class="res-over" style="width:${overW}%"></i></div>
+    <div class="nums"><span class="res-n">${txt}</span><span class="spd-n">速 ${a.speed ?? ""}</span></div>`;
+}
+
+/* 汇总敌人意图，给出每名队员的预计承伤与来源 */
+function incomingMap(actors) {
+  const players = actors.filter((a) => a.side === "player" && a.alive !== false);
+  const map = {};
+  for (const e of actors) {
+    if (e.side !== "enemy" || e.alive === false || !e.intent || e.intent.action !== "attack") continue;
+    const scope = e.intent.scope || "single";
+    let targets;
+    if (scope === "all") {
+      targets = players.slice();
+    } else {
+      let idx = players.findIndex((p) => p.id === e.intent.targetId);
+      if (idx < 0) idx = 0;
+      if (scope === "group") {
+        const n = e.intent.n || 0;
+        targets = players.slice(Math.max(0, idx - n), idx + n + 1);
+      } else {
+        targets = players.slice(idx, idx + 1);
+      }
+      const second = e.intent.secondTargetId ? players.find((p) => p.id === e.intent.secondTargetId) : null;
+      if (second && targets.indexOf(second) < 0) targets.push(second);
+    }
+    for (const t of targets) {
+      const rec = map[t.id] || (map[t.id] = { total: 0, from: [] });
+      const raw = Math.trunc(e.intent.damage || 0);
+      const net = Math.max(0, Math.ceil(raw * (1 - (t.damageReduce || 0))) - (t.shield || 0));
+      rec.total += net;
+      if (rec.from.indexOf(e.name) < 0) rec.from.push(e.name);
     }
   }
+  return map;
+}
+
+function fmtSignedPct(v) {
+  const p = Math.round(Number(v || 0) * 100);
+  return (p >= 0 ? "+" : "") + p + "%";
+}
+
+/* 血条下的状态：通用数值合并，特殊效果保留专名并附 [层数]|[剩余] */
+function buffChips(a) {
+  const agg = { damage_out: 0, qi_pct: 0, ling_pct: 0, speed: 0 };
+  const specials = [];
+  (a.buffs || []).forEach((b) => {
+    if (b.kind in agg) { agg[b.kind] += Number(b.value || 0); return; }
+    const hit = specials.find((x) => x.name === b.name);
+    if (hit) {
+      hit.stacks += 1;
+      hit.turns = Math.max(hit.turns, Number(b.turns));
+      return;
+    }
+    const stacks = b.kind === "fuzhen" ? Math.max(1, Number(b.value || 1)) : 1;
+    specials.push({ name: b.name, kind: b.kind, stacks, turns: Number(b.turns) });
+  });
+  let vul = 0;
+  (a.vulnerable || []).forEach((v) => { vul += Number(v.value || 0); });
+  const chips = [];
+  if (agg.damage_out) chips.push(`<span class="chip agg-buff">增伤 ${fmtSignedPct(agg.damage_out)}</span>`);
+  if (agg.qi_pct) chips.push(`<span class="chip agg-buff">气血 ${fmtSignedPct(agg.qi_pct)}</span>`);
+  if (agg.ling_pct) chips.push(`<span class="chip agg-buff">灵力 ${fmtSignedPct(agg.ling_pct)}</span>`);
+  if (vul) chips.push(`<span class="chip agg-debuff">易伤 ${fmtSignedPct(vul)}</span>`);
+  if (agg.speed > 0) chips.push(`<span class="chip agg-buff">加速 ${fmtSignedPct(agg.speed)}</span>`);
+  if (agg.speed < 0) chips.push(`<span class="chip agg-debuff">减速 ${fmtSignedPct(agg.speed)}</span>`);
+  specials.slice(0, 6).forEach((s) => {
+    const t = s.turns > 0 ? s.turns : "∞";
+    const cls = s.kind === "reduce" || s.kind === "attack_down" ? "debuff" : "buff";
+    chips.push(`<span class="chip ${cls}">${esc(s.name)} [${s.stacks}]|[${t}]</span>`);
+  });
+  return chips.join("");
+}
+
+function showUnitDetail(a) {
+  const d = a.detail || {};
+  const isPlayer = a.side === "player";
+  const rows = [
+    ["生命", `${a.hp} / ${a.maxHp}${a.shield ? `（护盾 ${a.shield}）` : ""}`],
+    ["气血", a.qi], ["灵力", a.ling], ["速度", a.speed],
+    ["减伤", `${Math.round((a.damageReduce || 0) * 100)}%`],
+  ];
+  if (a.res) rows.push(["资源", `${a.res.name} ${a.res.value}${a.res.cap ? "/" + a.res.cap : ""}`]);
+  const stats = rows.map(([k, v]) => `<div class="enemy-line"><span>${esc(k)}</span><span class="mono">${esc(v)}</span></div>`).join("");
+  const skills = (d.skills || []).map((s) => `
+    <div class="sk">
+      <div class="top"><span class="nm">${esc(s.name)}</span>${s.element ? `<span class="el ${esc(s.element)}">${esc(s.element)}</span>` : ""}</div>
+      <div class="stat">${esc(s.meta || "")}</div>
+      <div class="desc">${esc(s.desc || "")}</div>
+    </div>`).join("");
+  const status = (d.status || []).map((b) => `
+    <div class="enemy-line"><span>${esc(b.name)}<span class="muted small"> ${esc(b.desc || "")}</span></span><span class="mono">${b.turns > 0 ? b.turns + " 回合" : "常驻"}</span></div>`).join("");
+  $("#modal-content").innerHTML = `
+    <h2>${esc(a.name)} <small>${esc(isPlayer ? a.profession : (a.template || "妖物"))}${a.element ? " · " + esc(a.element) : ""}</small></h2>
+    <div class="small muted">${isPlayer ? "我方" : "敌方" + (a.personality ? " ｜ " + esc(a.personality) : "")}</div>
+    <h3>当前数值</h3><div class="sk prof-mechanic">${stats}</div>
+    <h3>${isPlayer ? "职业基础机制" : "敌方机制"}</h3>
+    <div class="sk prof-mechanic"><div class="desc">${esc(d.mechanic || "无")}</div></div>
+    <h3>携带技能</h3>${skills || '<div class="small muted">无</div>'}
+    <h3>状态</h3>${status || '<div class="small muted">无</div>'}`;
+  $("#modal").classList.remove("hidden");
+}
+
+function unitNode(a, acting, selectableSide, incoming) {
+  const isPlayer = a.side === "player";
+  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : "") + (a.alive === false ? " dead" : ""));
+  const cls = a.element ? `el ${esc(a.element)}` : "";
+  const shieldPct = a.maxHp > 0 ? Math.min(100, (a.shield || 0) / a.maxHp * 100) : 0;
+  const chips = buffChips(a);
+  const sub = isPlayer ? esc(passiveName(a.passive)) : esc(a.personality || "");
+  const incomingHtml = isPlayer && a.alive !== false && incoming && incoming.total > 0
+    ? `<div class="incoming">−${incoming.total} <span class="src">← ${incoming.from.map(esc).join("、")}</span></div>`
+    : "";
   node.innerHTML = `
     <div class="head">
-      <span><span class="name">${esc(a.name)}</span>${a.element ? ` <span class="${cls}" style="font-size:11px">${esc(a.element)}</span>` : ""}</span>
-      <span class="sub">${isPlayer ? esc(a.profession) : esc(a.personality || "")}${a.passive ? `<span class="badge">${esc(a.passive)}</span>` : ""}</span>
+      <span class="name-line"><span class="name">${esc(a.name)}${a.alive === false ? '<span class="dead-tag">已殁</span>' : ""}</span><button class="detail-btn" type="button">详细</button>${a.element ? `<span class="${cls}" style="font-size:11px">${esc(a.element)}</span>` : ""}</span>
+      <span class="sub">${sub}</span>
     </div>
-    <div class="bar"><i style="width:${pct(a.hp, a.maxHp)}%"></i></div>
-    <div class="nums"><span>${a.hp} / ${a.maxHp}</span><span>${a.shield > 0 ? "盾 " + a.shield : ""} 减伤 ${Math.round((a.damageReduce || 0) * 100)}%</span></div>
-    ${resHtml}
-    ${intent}`;
+    <div class="bar"><i style="width:${pct(a.hp, a.maxHp)}%"></i><span class="bar-shield" style="width:${shieldPct}%"></span></div>
+    <div class="nums"><span class="hp-n"><b>${a.hp}</b> / ${a.maxHp}${a.shield > 0 ? ` ｜ <span style="color:var(--shield)">盾 ${a.shield}</span>` : ""}</span><span>减伤 ${Math.round((a.damageReduce || 0) * 100)}%</span></div>
+    ${isPlayer ? resBarHtml(a) : ""}
+    ${incomingHtml}
+    ${a.alive === false ? "" : intentHtml(a)}
+    ${chips ? `<div class="chips">${chips}</div>` : ""}`;
+  const db = node.querySelector(".detail-btn");
+  if (db) db.onclick = (ev) => { ev.stopPropagation(); showUnitDetail(a); };
   return node;
+}
+
+function zhenPanelHtml(zhen) {
+  if (!zhen) return "";
+  const arrays = zhen.arrays || [];
+  const allowed = zhen.allowed || [];
+  const activeKeys = arrays.map((x) => x.key);
+  const activeRows = arrays.map((x) => `
+    <div class="sp-row">
+      <span class="sp-nm">${esc(x.name)} <b>${x.turns}</b></span>
+      <span class="sp-desc">${esc(x.desc || "")}</span>
+    </div>`).join("");
+  const inactive = allowed.filter((x) => activeKeys.indexOf(x.key) < 0);
+  const zj = zhen.zhenji > 0
+    ? `<div class="sp-row zj"><span class="sp-nm">阵基 <b>${zhen.zhenji}</b></span><span class="sp-desc">${esc(zhen.zhenjiDesc || "")}</span></div>`
+    : "";
+  const idle = inactive.length
+    ? `<div class="zh-grid">${inactive.map((x) => `<span class="zh-chip off">${esc(x.name)}</span>`).join("")}</div>`
+    : "";
+  const hd = zhen.hundun ? `<span class="zh-chip hundun">混沌 ${arrays.length}/6</span>` : "";
+  return `<div class="zhen-panel side-panel">
+    <div class="sp-head"><span class="sp-title">阵盘</span><span><b>${zhen.res}</b> <span class="muted">/ ${zhen.cap}</span> ${hd}</span></div>
+    ${zj}${activeRows}${idle}
+  </div>`;
+}
+
+/* 蛊巫 / 谋士：只列出携带的蛊虫与陷阱，宿主身上的标识在单位血条下 */
+function loadoutPanelHtml(p, title) {
+  if (!p) return "";
+  const res = p.res ? `<span><b>${p.res.value}</b> <span class="muted">/ ${p.res.cap}</span></span>` : "";
+  return `<div class="side-panel">
+    <div class="sp-head"><span class="sp-title">${esc(title)}</span>${res}</div>
+    ${p.list.map((x) => `<div class="sp-row"><span class="sp-nm">${esc(x.name)}</span><span class="sp-desc">${esc(x.desc || "")}</span></div>`).join("")}
+  </div>`;
 }
 
 function renderBattle() {
@@ -325,75 +491,129 @@ function renderBattle() {
   const pending = st.pending;
   const actorId = pending ? pending.actorId : null;
   const sel = S.selection;
+  const inc = incomingMap(actors);
 
   const tl = $("#timeline");
   tl.innerHTML = "";
   (st.timeline || []).forEach((t, i) => {
-    const node = el("div", "tl-item " + t.side + (i === 0 ? " now" : "") + (t.inserted ? " inserted" : ""),
-      `${esc(t.name)}<br>${t.at}`);
+    const node = el("div", "tl-item " + t.side + (i === 0 ? " now" : "") + (t.inserted ? " inserted" : ""));
+    node.innerHTML = `<span class="tl-nm">${esc(t.name)}</span><span class="tl-at">${i === 0 ? "行动中" : t.at + " 后"}</span>`;
     tl.appendChild(node);
   });
 
-  $("#battle-hint").textContent = sel
-    ? "选择目标以释放「" + ((pending.skills.find((s) => s.id === sel.skillId) || {}).name || "") + "」"
-    : pending ? "轮到你行动" : "结算中…";
+  const hint = $("#battle-hint");
+  const selSk = sel && pending ? pending.skills.find((s) => s.id === sel.skillId) : null;
+  hint.className = "hint" + (selSk ? " acting" : pending ? " acting" : " enemy-turn");
+  hint.innerHTML = selSk
+    ? `<span class="dot"></span>选择目标 · 「${esc(selSk.name)}」<span class="muted">（再点技能可取消）</span>`
+    : pending
+      ? `<span class="dot"></span>${esc((actors.find((a) => a.id === actorId) || {}).name || "")} 的行动 · 择术而施`
+      : `<span class="dot"></span>敌方行动中…`;
 
   const party = $("#party");
-  party.innerHTML = "<h3>我方</h3>";
   const foes = $("#foes");
-  foes.innerHTML = "<h3>敌方</h3>";
-
-  actors.filter((a) => a.side === "player").forEach((a) => {
-    const node = unitNode(a, a.id === actorId, sel && sel.side === "player");
+  const P = actors.filter((a) => a.side === "player");
+  const E = actors.filter((a) => a.side === "enemy");
+  const cnt = (list) => { const alive = list.filter((a) => a.alive !== false).length; return `${alive}/${list.length}`; };
+  party.innerHTML = `<div class="side-title"><span>我方 · 道途同修</span><span class="cnt">${cnt(P)} 存续</span></div>`;
+  foes.innerHTML = `<div class="side-title"><span>敌方 · ${st.wave ? "第" + st.wave + "波" : ""}${esc(st.waveLabel || "")}</span><span class="cnt">${cnt(E)} 尚存</span></div>`;
+  const order = (list) => list.slice().sort((a, b) => (a.alive === false ? 1 : 0) - (b.alive === false ? 1 : 0) || (b.hp / b.maxHp) - (a.hp / a.maxHp));
+  order(P).forEach((a) => {
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "player"), inc[a.id]);
     if (sel && sel.side === "player") node.onclick = () => submitAction(a.id);
     party.appendChild(node);
   });
-  actors.filter((a) => a.side === "enemy").forEach((a) => {
-    const node = unitNode(a, a.id === actorId, sel && sel.side === "enemy");
+  order(E).forEach((a) => {
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "enemy"), null);
     if (sel && sel.side === "enemy") node.onclick = () => submitAction(a.id);
     foes.appendChild(node);
   });
+  party.insertAdjacentHTML("beforeend", zhenPanelHtml(st.zhen) + loadoutPanelHtml(st.guPanel, "蛊虫") + loadoutPanelHtml(st.plotPanel, "陷阱"));
 
   const box = $("#battle-actions");
   box.innerHTML = "";
   if (!pending) {
-    box.appendChild(el("div", "small muted", "敌方行动中…"));
+    box.innerHTML = `<div class="dock-wait">敌方运筹中…</div>`;
   } else {
+    const act = actors.find((a) => a.id === pending.actorId);
+    const rr = act && act.res;
+    const resTxt = rr
+      ? `<span class="dock-res">${esc(rr.name)} <b>${rr.value}</b>${rr.cap ? "/" + rr.cap : ""}` +
+        `${rr.overflow ? ` <span class="ov">溢 ${rr.overflow}</span>` : ""}${rr.convert ? ` <span class="ov">${rr.convert} 将转伤</span>` : ""}</span>`
+      : "";
+    const title = pending.actorName === pending.actorProfession
+      ? esc(pending.actorName || "")
+      : `${esc(pending.actorName || "")} · ${esc(pending.actorProfession || "")}`;
+    const cancel = sel ? `<button class="cancel-pick" id="dock-cancel" type="button" title="取消技能选择">✕</button>` : "";
+    box.insertAdjacentHTML("beforeend",
+      `<div class="dock-actor"><span class="av">${esc((pending.actorProfession || "敌").slice(0, 1))}</span><span>${title}</span>` +
+      resTxt + cancel + (pending.extra ? `<span class="extra-flag">额外行动 ×${pending.remaining}</span>` : "") + `</div>`);
+    const cb = $("#dock-cancel");
+    if (cb) cb.onclick = () => { S.selection = null; renderBattle(); };
+    const grid = el("div", "skills");
     pending.skills.forEach((s) => {
-      const btn = el("button", "skill-btn" + (sel && sel.skillId === s.id ? " on" : ""));
+      const btn = el("button", "skill-btn elem-" + esc(s.element) + (sel && sel.skillId === s.id ? " on" : ""));
+      let desc = esc(s.desc || "");
+      if (s.special === "bamen") { const bc = s.discCount || 0, ac = s.arrayCount || 0; desc = `耗 ${bc} 阵盘 + ${ac} 座阵，倍率 ${Math.min(500, Math.trunc(60 + 10 * (bc + ac)))}% 调和法伤`; }
+      if (s.special === "buzhen") desc = "立刻 +4 阵盘，聚灵阵在守时 +2（回合自生不受影响）";
+      const sup = [];
+      if (s.previewHeal) sup.push(`<span class="heal-n">治疗 ${s.previewHeal}</span>`);
+      if (s.previewShield) sup.push(`<span class="shield-n">护盾 ${s.previewShield}</span>`);
+      if (s.previewGain) sup.push(`<span class="gain-n">悬壶 +${s.previewGain}</span>`);
       const dmg = s.previewDamage
-        ? `<span class="num"><b style="color:var(--hp)">${s.previewPhys || 0}</b> + <b style="color:var(--shen)">${s.previewMagic || 0}</b></span>`
-        : "";
+        ? `<span class="num"><span class="phys">${s.previewPhys || 0}</span> 技 + <span class="mag">${s.previewMagic || 0}</span> 法${s.previewCoeff && s.previewCoeff !== 1 ? ` <span style="color:var(--accent)">×${s.previewCoeff}</span>` : ""}</span>`
+        : (sup.length ? `<span class="num">${sup.join(" ｜ ")}</span>` : `<span class="num muted">${desc}</span>`);
+      const hasCost = !!(s.cost && Object.keys(s.cost).length);
+      const hasGain = !!(s.gain && Object.keys(s.gain).length);
+      const label = s.costLabel || "";
+      const gainish = hasGain || label.startsWith("得");
+      const costTxt = hasCost
+        ? `耗 ${Object.entries(s.cost).map(([k, v]) => `${esc(k)}${v}`).join(" ")}`
+        : (label || (hasGain ? `得 ${Object.entries(s.gain).map(([k, v]) => `${esc(k)}${v}`).join(" ")}` : (s.actionLabel || "无消耗")));
       btn.innerHTML = `
-        <div class="top"><span>${esc(s.name)}</span><span class="el ${esc(s.element)}">${esc(s.element)}</span></div>
-        <div>${dmg} ${s.usable ? "" : `<span class="meta">${esc(s.reason || "不可用")}</span>`}</div>
-        <div class="meta">${esc(s.scope)} · 时间 ${s.timeCost}${s.previewCoeff && s.previewCoeff !== 1 ? " · 克制×" + s.previewCoeff : ""}</div>`;
+        <div class="row1"><span class="nm">${esc(s.name)}</span><span class="cost${gainish ? " gain" : ""}">${costTxt}</span></div>
+        <div class="row2">${dmg}<span class="meta">${s.usable ? `${scopeLabel(s.scope, s.scopeN)} · ${s.timeCost}时` : esc(s.reason || "不可用")}</span></div>`;
       btn.disabled = !s.usable;
       btn.onclick = () => pickSkill(s);
-      box.appendChild(btn);
+      grid.appendChild(btn);
     });
+    box.appendChild(grid);
   }
 
   const log = $("#battle-log");
-  log.innerHTML = (st.log || []).map((l) => `<div>${esc(l.text)}</div>`).join("");
+  log.innerHTML = (st.log || []).map((l) => {
+    const t = esc(l.text);
+    const cls = /伤害|斩|击|引爆/.test(l.text) ? "dmg-line" : (/阵|布/.test(l.text) ? "hl" : "");
+    return `<div class="${cls}">${t}</div>`;
+  }).join("");
   log.scrollTop = log.scrollHeight;
+}
+
+function scopeLabel(sc, n = 0) {
+  if (sc === "single") return "单体";
+  if (sc === "splash") return `溅射${Number(n) || 0}`;
+  if (sc === "group") return `群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  if (sc === "all") return "全体";
+  if (sc === "ally_group") return `友方群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  return ({ self: "自身", ally: "单体友方", ally_all: "我方全体", enemy: "单体敌方", enemy_all: "敌方全体", enemy_group: "敌方群体" })[sc] || sc;
 }
 
 function pickSkill(skill) {
   const pending = S.battle.pending;
   if (!pending) return;
+  if (S.selection && S.selection.skillId === skill.id) { S.selection = null; renderBattle(); return; }
   if (["self", "ally_all", "ally_group"].includes(skill.scope)) {
-    submitAction(pending.actorId);
+    submitAction(pending.actorId, skill.id);
     return;
   }
   S.selection = { skillId: skill.id, side: skill.scope === "ally" ? "player" : "enemy" };
   renderBattle();
 }
 
-async function submitAction(targetId) {
+async function submitAction(targetId, skillIdOverride) {
   const pending = S.battle.pending;
   if (!pending) return;
-  const skillId = S.selection ? S.selection.skillId : null;
+  const skillId = skillIdOverride || (S.selection ? S.selection.skillId : null);
   if (!skillId) return;
   try {
     const res = await api(`/api/run/${S.runId}/battle/action`, "POST", {
@@ -552,21 +772,28 @@ function renderAuction() {
 
   const body = $("#auction-body");
   body.innerHTML = "";
-  a.goods.forEach((g) => {
-    const node = el("div", "item" + (g.sold ? " sold" : ""));
-    const statName = (S.catalog.statName || {})[g.stat] || g.stat;
-    const value = g.kind === "pill" ? `+${Math.round(g.value * 100)}%（${g.waves} 波）` : `+${g.value}`;
-    node.innerHTML = `
-      <div>
-        <div class="nm">${esc(g.name)} <span class="tag">${g.kind === "pill" ? "灵丹" : "法器"}</span></div>
+  [["pill", "灵丹"], ["artifact", "法器"]].forEach(([kind, label]) => {
+    const list = a.goods.filter((g) => g.kind === kind);
+    if (!list.length) return;
+    const group = el("div", "auction-group");
+    group.innerHTML = `<h3>${label} <span class="tag">${list.length} 件</span></h3>`;
+    const grid = el("div", "auction-grid");
+    list.forEach((g) => {
+      const node = el("div", "item" + (g.sold ? " sold" : ""));
+      const statName = (S.catalog.statName || {})[g.stat] || g.stat;
+      const value = g.kind === "pill" ? `+${Math.round(g.value * 100)}%（${g.waves}波）` : `+${g.value}`;
+      node.innerHTML = `
+        <div class="nm">${esc(g.name)}</div>
         <div class="sub">${esc(statName)} ${value}</div>
-      </div>
-      <div class="price">${g.price}</div>`;
-    const btn = el("button", "btn small", g.sold ? "已售" : "购买");
-    btn.disabled = g.sold || data.stones < g.price;
-    btn.onclick = () => buyItem(g.id);
-    node.appendChild(btn);
-    body.appendChild(node);
+        <div class="foot"><span class="price">${g.price}</span></div>`;
+      const btn = el("button", "btn small", g.sold ? "已售" : "购买");
+      btn.disabled = g.sold || data.stones < g.price;
+      btn.onclick = () => buyItem(g.id);
+      node.querySelector(".foot").appendChild(btn);
+      grid.appendChild(node);
+    });
+    group.appendChild(grid);
+    body.appendChild(group);
   });
 }
 
@@ -660,11 +887,119 @@ async function startFromSnapshot(snap) {
   go("prep");
 }
 
+/* ---------------------------------------------------------------- 界面预览（调试） */
+const UI_PAGES = [
+  ["title", "标题"], ["team", "组队"], ["loadout", "技能"], ["prep", "备战"], ["battle", "战斗"],
+  ["result", "结算"], ["route", "路线"], ["auction", "拍卖"], ["snapshot", "快照"], ["saves", "选档"],
+];
+const UI_PREVIEW = { ready: false, page: "title" };
+
+async function openUiPreview() {
+  try {
+    if (!S.catalog) S.catalog = await api("/api/catalog");
+    if (!UI_PREVIEW.ready) {
+      toast("正在准备预览数据…");
+      await buildUiPreviewData();
+      buildPreviewBar();
+    }
+    document.body.classList.add("previewing");
+    $("#ui-preview-bar").classList.remove("hidden");
+    showUiPage(UI_PREVIEW.page || "title");
+  } catch (e) {
+    toast("预览准备失败：" + e.message);
+  }
+}
+
+async function buildUiPreviewData() {
+  const names = ["剑仙", "阵师", "蛊巫", "谋士"];
+  const created = await api("/api/run", "POST", { mode: "normal", seed: 20261210, incomeExponent: 3, initialStones: 0 });
+  S.runId = created.runId;
+  S.run = await api(`/api/run/${S.runId}`);
+  S.selected = names;
+  renderTeam();
+  const teamData = await api(`/api/run/${S.runId}/team`, "POST", { members: names });
+  S.run.team = teamData.team;
+  initLoadout();
+  renderLoadout();
+  const loadouts = S.run.team.map((m) => ({
+    actorId: m.id, skills: S.loadout[m.id].skills, passive: S.loadout[m.id].passive,
+  }));
+  const lo = await api(`/api/run/${S.runId}/loadout`, "PUT", { loadouts });
+  S.run.team = lo.team;
+  S.run.phase = "prep";
+  S.preview = await api(`/api/run/${S.runId}/wave/preview`);
+  renderPrep();
+  const started = await api(`/api/run/${S.runId}/battle/start`, "POST", {});
+  S.battle = started.state;
+  S.run = started.run;
+  // 预览用示例数据：路线、拍卖会与终章
+  S.run.route = [
+    { label: "稳妥", difficulty: 1, reward: 120, enemies: [{ name: "山魈", element: "阴" }, { name: "石傀", element: "土" }] },
+    { label: "险途", difficulty: 2, reward: 210, enemies: [{ name: "焰鸦", element: "阳" }, { name: "焰鸦", element: "阳" }, { name: "蚀影", element: "阴" }] },
+    { label: "死地", difficulty: 3, reward: 320, enemies: [{ name: "傀儡·甲", element: "调和" }, { name: "傀儡·乙", element: "调和" }, { name: "傀儡·丙", element: "调和" }, { name: "执棋者", element: "调和" }] },
+  ];
+  S.run.finalWave = 12;
+  const stats = ["hp", "qi", "ling"];
+  const PILL = { hp: ["长春丹", 0.10], qi: ["活血丹", 0.10], ling: ["养灵丹", 0.10] };
+  const ART = { hp: ["长生息", 260], qi: ["气血宝珠", 65], ling: ["灵力法袍", 65] };
+  const mockGoods = [];
+  for (let i = 0; i < 8; i++) {
+    const st = stats[i % 3];
+    mockGoods.push({ id: `gp${i}`, name: PILL[st][0], kind: "pill", stat: st, value: PILL[st][1], waves: 3, price: 6800 + i * 420, sold: i === 3 });
+  }
+  for (let i = 0; i < 8; i++) {
+    const st = stats[(i + 1) % 3];
+    mockGoods.push({ id: `ga${i}`, name: ART[st][0], kind: "artifact", stat: st, value: ART[st][1], price: 10500 + i * 560, sold: i === 6 });
+  }
+  S.auction = { stones: 32000, auction: { tier: 2, refreshLeft: 1, goods: mockGoods } };
+  UI_PREVIEW.ready = true;
+}
+
+function buildPreviewBar() {
+  const bar = $("#ui-preview-bar");
+  bar.innerHTML = `<span class="pv-title">界面预览</span>` +
+    UI_PAGES.map(([k, n]) => `<button class="pv-btn" data-page="${k}">${n}</button>`).join("") +
+    `<button class="pv-btn pv-exit" id="pv-exit">退出</button>`;
+  bar.querySelectorAll(".pv-btn[data-page]").forEach((b) => {
+    b.onclick = () => showUiPage(b.dataset.page);
+  });
+  $("#pv-exit").onclick = () => {
+    document.body.classList.remove("previewing");
+    bar.classList.add("hidden");
+    go("title");
+  };
+}
+
+function renderPreviewSaves() {
+  const mock = [{ wave: 9, mode: "normal", team: [{ profession: "剑仙" }, { profession: "医者" }, { profession: "阵师" }, { profession: "谋士" }] }];
+  $("#saves-body").innerHTML = mock.map((s) => `
+    <div class="route-card"><h3>第 ${s.wave} 波 <span class="tag">${esc(s.mode)}</span></h3>
+      <div class="line">${s.team.map((t) => esc(t.profession)).join(" / ")}</div></div>`).join("");
+}
+
+function showUiPage(page) {
+  UI_PREVIEW.page = page;
+  document.querySelectorAll("#ui-preview-bar .pv-btn[data-page]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.page === page);
+  });
+  if (page === "team") renderTeam();
+  else if (page === "loadout") renderLoadout();
+  else if (page === "prep") renderPrep();
+  else if (page === "battle") renderBattle();
+  else if (page === "result") renderResult({ victory: true, wave: 5, reward: 180, stones: 320, dead: ["刀客"] });
+  else if (page === "route") renderRoute();
+  else if (page === "auction") renderAuction();
+  else if (page === "snapshot") renderSnapshot();
+  else if (page === "saves") renderPreviewSaves();
+  go(page);
+}
+
 /* ---------------------------------------------------------------- 事件 */
 function bind() {
   $("#btn-start").onclick = () => newRun({ mode: "normal" });
   $("#btn-endless").onclick = () => showSaves();
   $("#btn-custom").onclick = () => $("#custom-form").classList.toggle("hidden");
+  $("#btn-preview").onclick = () => openUiPreview();
   $("#custom-form").onsubmit = (ev) => {
     ev.preventDefault();
     newRun({

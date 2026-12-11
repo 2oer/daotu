@@ -1,0 +1,5 @@
+# 运行时诊断输出（由 deeptask runtime sensor 持续写入，不属于源码）
+EXTRA/
+
+# Markdown 协作插件的会话级配置（端口与临时 token 每次启动变化）
+.markdown-collab/

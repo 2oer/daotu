@@ -16,11 +16,12 @@
   <!-- P1 标题 -->
   <section class="page" data-page="title">
     <h1 class="logo">道途</h1>
-    <p class="sub">九职业 · 二十一波 · 一场向死而生的远行</p>
+    <p class="sub">永恒轮回的不归远征</p>
     <div class="col">
-      <button class="btn primary" id="btn-start">开始道途</button>
+      <button class="btn primary" id="btn-start">道途起点</button>
       <button class="btn" id="btn-endless">踏入轮回</button>
       <button class="btn ghost" id="btn-custom">干涉天道</button>
+      <button class="btn ghost" id="btn-preview">界面预览（调试）</button>
     </div>
     <form class="card hidden" id="custom-form">
       <label>收益系数 <input type="number" id="f-income" value="3.00" step="0.01"></label>
@@ -32,18 +33,18 @@
 
   <!-- P2 组队 -->
   <section class="page" data-page="team">
-    <h2>组队 <small>出战固定 4 人，职业不可重复</small></h2>
+    <h2>组队 <small>确定 4 位 求道者 ，职业不可重复</small></h2>
     <div id="team-slots" class="slots"></div>
     <div id="team-grid" class="grid"></div>
     <div class="col">
       <button class="btn primary" id="btn-team-confirm">确认队伍</button>
-      <button class="btn ghost" id="btn-team-back">返回标题</button>
+      <button class="btn ghost" id="btn-team-back">返回</button>
     </div>
   </section>
 
   <!-- P3 技能配置 -->
   <section class="page" data-page="loadout">
-    <h2>技能配置 <small>每人 4 主动 + 1 被动</small></h2>
+    <h2>技能配置 <small>可选: 4 主动 + 1 被动</small></h2>
     <div id="loadout-tabs" class="tabs"></div>
     <div id="loadout-body"></div>
     <div class="col">
@@ -58,23 +59,25 @@
     <div id="prep-body"></div>
     <div class="col">
       <button class="btn primary" id="btn-battle-start">开始战斗</button>
-      <button class="btn ghost" id="btn-prep-loadout">调整技能配置</button>
+      <button class="btn ghost" id="btn-prep-loadout">调整配置</button>
     </div>
   </section>
 
   <!-- P5 战斗 -->
   <section class="page battle" data-page="battle">
-    <div id="timeline" class="timeline"></div>
     <div id="battle-hint" class="hint"></div>
     <div class="battle-cols">
-      <div id="party" class="party"></div>
-      <div id="foes" class="foes"></div>
+      <div class="foes-row">
+        <div id="foes" class="foes side"></div>
+        <aside id="timeline" class="timeline"></aside>
+      </div>
+      <details id="log-wrap" class="log-wrap" open>
+        <summary>战斗日志</summary>
+        <div id="battle-log" class="log"></div>
+      </details>
+      <div id="party" class="party side"></div>
     </div>
-    <div id="battle-actions" class="skills"></div>
-    <details id="log-wrap" class="log-wrap" open>
-      <summary>战斗日志</summary>
-      <div id="battle-log" class="log"></div>
-    </details>
+    <div id="battle-actions" class="dock"></div>
   </section>
 
   <!-- P6 结算 -->
@@ -99,7 +102,7 @@
     <div id="auction-body" class="auction-list"></div>
     <div class="col">
       <button class="btn" id="btn-auction-refresh">免费刷新</button>
-      <button class="btn primary" id="btn-auction-leave">离开拍卖会</button>
+      <button class="btn primary" id="btn-auction-leave">离开</button>
     </div>
   </section>
 
@@ -115,7 +118,7 @@
 
   <!-- 轮回选档 -->
   <section class="page" data-page="saves">
-    <h2>轮回选档</h2>
+    <h2>选择轮回</h2>
     <div id="saves-body" class="col"></div>
     <button class="btn ghost" id="btn-saves-back">返回标题</button>
   </section>
@@ -129,6 +132,8 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+
+<div id="ui-preview-bar" class="ui-preview-bar hidden"></div>
 
 <script src="/app.js"></script>
 </body>
