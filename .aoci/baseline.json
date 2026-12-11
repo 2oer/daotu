@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-08T13:59:45Z",
-  "updated_at": "2026-12-11T05:35:32Z",
+  "updated_at": "2026-12-11T05:36:25Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -113,9 +113,9 @@
     },
     "daotu.html": {
       "role": "index",
-      "sha256": "117b97cf117e8e0f34b7038ab23d1a7d9cb4aad3452b8840e0bea5f54526a9a1",
-      "size": 238169,
-      "normalized_sha256": "4aa500983d75cb2f52377e3766eddf344062df2e0e0b64ddd14420828e7d9588"
+      "sha256": "2b4ab1fc309b2bd7dbb4a3d6814884b33407b8f3c6ef62592136397062092cc1",
+      "size": 238175,
+      "normalized_sha256": "227aa2223f39c17fb5ffbafb53904fd0233c3e4d938a0a24731741f4e3fc24e1"
     },
     "data/snapshots.json": {
       "role": "index",
