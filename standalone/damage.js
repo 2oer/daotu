@@ -23,13 +23,18 @@
     return n;
   }
 
+  // 共生蛊不占蛊虫位，但仍按“一只蛊”计入灵力与生命加成
+  function gu_bonus_count(actor) {
+    return gu_count_non_gongsheng(actor) + (actor.extra && actor.extra.gongsheng ? 1 : 0);
+  }
+
   function stat_percent(actor, kind) {
     let pct = Number(actor.percent_bonus[kind] ?? 0) + buff_sum(actor, kind + "_pct");
     if (actor.passive === "quankai" && kind === "qi") {
       pct += Math.min(0.40, (actor.resources["拳罡"] || 0) * 0.02);
     }
     if (actor.passive === "gongsheng" && kind === "ling") {
-      pct += 0.05 * gu_count_non_gongsheng(actor);
+      pct += 0.05 * gu_bonus_count(actor);
     }
     return pct;
   }
@@ -38,7 +43,7 @@
     let base = actor.base_hp + Number(actor.flat_bonus.hp ?? 0);
     base *= 1 + Number(actor.percent_bonus.hp ?? 0) + buff_sum(actor, "hp_pct");
     if (actor.passive === "gongsheng") {
-      base *= 0.5 + 0.10 * gu_count_non_gongsheng(actor);
+      base *= 0.5 + 0.10 * gu_bonus_count(actor);
     }
     return Math.max(1, ceil(base));
   }

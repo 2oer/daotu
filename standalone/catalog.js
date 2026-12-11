@@ -16,24 +16,24 @@
   S({ id: "sword_feijian", name: "飞剑", element: "阴", scope: "single", magic_rate: 0.75, time_cost: 0.7, gain: { "剑气": 300 }, desc: "获取300剑气" });
 
   // 武夫
-  S({ id: "wu_beng", name: "崩拳", element: "阳", scope: "single", phys_rate: 0.55, time_cost: 0.7, gain: { "拳罡": 3 } });
-  S({ id: "wu_yun", name: "云手", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7 });
+  S({ id: "wu_beng", name: "崩拳", element: "阳", scope: "single", phys_rate: 0.55, time_cost: 0.7, gain: { "拳罡": 6 }, desc: "技55%，获得6拳罡" });
+  S({ id: "wu_yun", name: "云手", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7, gain: { "拳罡": 4 }, desc: "技60%，获得4拳罡" });
   S({ id: "wu_die", name: "叠浪", element: "阴", scope: "single", phys_rate: 0.75, time_cost: 0.75, desc: "若上一次行动回合消耗了 拳罡 则这回合使用 叠浪 可以获得 1 额外回合"});
-  S({ id: "wu_xu", name: "蓄势", element: "调和", scope: "self", time_cost: 0.7, gain: { "拳罡": 4 }, special: "xushi", desc: "下一次技能时间系数−0.2" });
-  S({ id: "wu_tongbi", name: "通臂拳", element: "阳", scope: "single", phys_rate: 1.20, time_cost: 1.2, cost: { "拳罡": 5 }, desc: "技70%＋50%，消耗5拳罡" });
-  S({ id: "wu_bengshan", name: "崩山", element: "阴", scope: "single", phys_rate: 1.80, time_cost: 1.8, cost: { "拳罡": 8 }, desc: "技100%＋80%，消耗8拳罡" });
-  S({ id: "wu_chuanxin", name: "穿心", element: "阴", scope: "single", phys_rate: 0.90, time_cost: 0.9, cost: { "拳罡": 6 }, special: "chuanxin", desc: "附加经脉断裂（受伤+15%，持续到目标下次行动）" });
+  S({ id: "wu_xu", name: "蓄势", element: "调和", scope: "self", time_cost: 1.5, gain: { "拳罡": 10 }, special: "xushi", desc: "获得10拳罡；下一次行动伤害+30%、速度−25%" });
+  S({ id: "wu_tongbi", name: "通臂拳", element: "阳", scope: "single", phys_rate: 1.20, time_cost: 1.2, cost: { "拳罡": 4 }, desc: "技120%，消耗4拳罡" });
+  S({ id: "wu_bengshan", name: "崩山", element: "阴", scope: "single", phys_rate: 1.80, time_cost: 1.8, cost: { "拳罡": 8 }, desc: "技180%，消耗8拳罡" });
+  S({ id: "wu_chuanxin", name: "穿心", element: "阴", scope: "single", phys_rate: 0.90, time_cost: 0.9, cost: { "拳罡": 2 }, special: "chuanxin", desc: "消耗2拳罡；附加经脉断裂（受伤+15%，持续到目标下次行动）" });
   S({ id: "wu_baoyuanshouyi", name: "抱元守一", element: "阳", scope: "single", time_cost: 2.0, special: "baoyuanshouyi", desc: "消耗全部拳罡，技50%＋12%×消耗" });
 
   // 刀客
-  S({ id: "dao_modao", name: "磨刀", element: "调和", scope: "single", phys_rate: 0.35, time_cost: 0.5, gain: { "刀芒": 30 } });
-  S({ id: "dao_kuaidao", name: "快刀", element: "阳", scope: "single", phys_rate: 0.50, time_cost: 0.7, gain: { "刀芒": 15 } });
-  S({ id: "dao_heng", name: "横扫", element: "阴", scope: "group", phys_rate: 0.30, time_cost: 0.7, gain: { "刀芒": 10 }, scope_n: 2 });
-  S({ id: "dao_feng", name: "风卷", element: "调和", scope: "group", phys_rate: 0.25, time_cost: 0.7, gain: { "刀芒": 15 }, scope_n: 2 });
-  S({ id: "dao_duanyue", name: "断岳", element: "阳", scope: "single", phys_rate: 1.60, time_cost: 1.6, cost: { "刀芒": 20 } });
-  S({ id: "dao_qianren", name: "千刃", element: "阴", scope: "group", phys_rate: 0.90, time_cost: 0.9, cost: { "刀芒": 25 }, scope_n: 2 });
-  S({ id: "dao_xianzhen", name: "陷阵", element: "阳", scope: "all", phys_rate: 0.45, time_cost: 0.7, cost: { "刀芒": 15 } });
-  S({ id: "dao_yidao", name: "一刀两断", element: "阴", scope: "group", phys_rate: 2.00, time_cost: 2.0, cost: { "刀芒": 40 }, scope_n: 2 });
+  S({ id: "dao_modao", name: "磨刀", element: "调和", scope: "single", phys_rate: 0.35, time_cost: 0.5, gain: { "刀芒": 60 }, desc: "技35%，获得60刀芒；为下一次耗刀芒技能叠1层+35%（最多2层，消耗后清零）" });
+  S({ id: "dao_kuaidao", name: "快刀", element: "阳", scope: "single", phys_rate: 0.50, time_cost: 0.7, gain: { "刀芒": 30 }, desc: "技50%，获得30刀芒；下一回合未耗刀芒则速度+25%（1回合）" });
+  S({ id: "dao_heng", name: "横扫", element: "阴", scope: "group", phys_rate: 0.30, time_cost: 0.7, gain: { "刀芒": 10 }, scope_n: 2, desc: "群体半径2，技30%，获得10刀芒" });
+  S({ id: "dao_feng", name: "风卷", element: "调和", scope: "group", phys_rate: 0.25, time_cost: 0.7, gain: { "刀芒": 15 }, scope_n: 2, desc: "群体半径2，技25%，获得15刀芒" });
+  S({ id: "dao_duanyue", name: "断岳", element: "阳", scope: "single", phys_rate: 1.60, time_cost: 1.6, cost: { "刀芒": 20 }, desc: "技160%，消耗20刀芒" });
+  S({ id: "dao_qianren", name: "千刃", element: "阴", scope: "group", phys_rate: 0.90, time_cost: 0.9, cost: { "刀芒": 25 }, scope_n: 2, desc: "群体半径2，技90%，消耗25刀芒" });
+  S({ id: "dao_xianzhen", name: "陷阵", element: "阳", scope: "all", phys_rate: 0.45, time_cost: 0.7, cost: { "刀芒": 15 }, desc: "敌方全体技45%，消耗15刀芒；按已损失生命增伤，封顶+50%" });
+  S({ id: "dao_yidao", name: "一刀两断", element: "阴", scope: "group", phys_rate: 2.00, time_cost: 2.0, cost: { "刀芒": 40 }, scope_n: 2, desc: "群体半径2，技200%，消耗40刀芒" });
 
   // 天师
   S({ id: "tian_daojian", name: "道剑", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7, gain: { "符箓": 5 }, desc: "技60%，获得5符箓" });
@@ -76,14 +76,14 @@
   S({ id: "gu_gubao", name: "蛊爆", element: "阴", scope: "self", time_cost: 0.7, special: "gubao", desc: "消耗全部蛊虫，每只恢复20%最大生命，溢出均摊队友" });
 
   // 阵师
-  S({ id: "zhen_mihun", name: "迷魂阵", element: "阴", scope: "enemy_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_mihun", desc: "敌方全体速度−10%，2回合" });
+  S({ id: "zhen_mihun", name: "迷魂阵", element: "阴", scope: "enemy_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_mihun", desc: "敌方全体速度−10%，我方全体速度+10%，2回合" });
   S({ id: "zhen_juling", name: "聚灵阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_juling", desc: "我方全体灵力+25%，3回合" });
   S({ id: "zhen_shaji", name: "杀机阵", element: "阳", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 2 }, special: "array_shaji", desc: "我方全体伤害+10%，2回合" });
-  S({ id: "zhen_huichun", name: "回春阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_huichun", desc: "回合结束恢复已损失生命的25%，5回合" });
-  S({ id: "zhen_bamen", name: "八门齐开", element: "阳", scope: "enemy_all", time_cost: 1.5, special: "bamen", desc: "耗尽所有阵盘并撤去大阵，基础60%+每份10%增幅，总倍率最高500%调和法伤" });
+  S({ id: "zhen_huichun", name: "回春阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_huichun", desc: "回合结束恢复已损失生命的50%，5回合" });
+  S({ id: "zhen_bamen", name: "八门齐开", element: "阳", scope: "enemy_all", time_cost: 1.5, special: "bamen", desc: "耗尽所有阵盘（不撤大阵），基础60%+每枚阵盘10%，总倍率最高500%调和法伤" });
   S({ id: "zhen_douzhuan", name: "斗转星移阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 3 }, special: "array_douzhuan", desc: "造成伤害时恢复20%伤害量，1回合" });
   S({ id: "zhen_sancai", name: "三才阵", element: "阴", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 2 }, special: "array_sancai", desc: "受到伤害均摊给全体，全体减伤10%，1回合" });
-  S({ id: "zhen_zhenji", name: "设阵基", element: "阳", scope: "self", time_cost: 1.0, gain: { "阵盘": 3 }, special: "array_zhenji", desc: "获得3阵盘并立起阵基（3回合）：阵基在守时其余大阵持续时间不减少，重复布置刷新持续时间" });
+  S({ id: "zhen_zhenji", name: "设阵基", element: "阳", scope: "self", time_cost: 1.0, gain: { "阵盘": 2 }, special: "array_zhenji", desc: "获得2阵盘并立起阵基（3回合）：阵基在守时其余大阵不衰减；重复布置额外+3回合，上限12回合" });
 
   // 谋士
   S({ id: "mou_buju", name: "布局", element: "调和", scope: "single", phys_rate: 0.30, magic_rate: 0.20, time_cost: 0.7, gain: { "计谋": 8 }, special: "buju", desc: "场上每存在攻击意图的敌人时就额外获得2计谋" });
@@ -112,13 +112,13 @@
       mechanic: "攻击与技能围绕血海积攒和消耗；化血时血海替代生命，血海归零即阵亡。",
       skills: ["xue_yin", "xue_shi", "xue_ning", "xue_zhou", "xue_ren", "xue_he", "xue_yang", "xue_yuan"], passives: ["huaxue", "feixue"] },
     "医者": { role: "辅助 · 平均 · 法术", resource: "悬壶", cap: 0, hp: 2600, qi: 750, ling: 850, speed: 100,
-      mechanic: "常规：回合末悬壶自动灌注受伤队友。济世：获取 +50%，全部治疗有效生命最低者，溢出 25% 转为护盾。",
+      mechanic: "常规：回合末悬壶自动灌注受伤队友。济世：获取 +50%，回合末集中治疗生命百分比最低的友方，溢出治疗 100% 转护盾（单次上限 50% 最大生命），剩余悬壶保留。",
       skills: ["yi_miao", "yi_nang", "yi_xuan", "yi_feizhen", "yi_jin", "yi_yaoyin", "yi_changbaicao", "yi_renxin"], passives: ["jishi", "sandu"] },
     "蛊巫": { role: "辅助 · 对单 · 混合", resource: "蛊虫", cap: 8, hp: 2400, qi: 800, ling: 800, speed: 105,
       mechanic: "技能为我方或敌方附蛊，不同蛊持续产生伤害、治疗或控制，蛊爆可统一回收。",
       skills: ["gu_shixin", "gu_fuzu", "gu_shigu", "gu_fuxue", "gu_huiling", "gu_yangxue", "gu_fusheng", "gu_gubao"], passives: ["gongsheng", "wanshi"] },
     "阵师": { role: "辅助 · 平均 · 法术", resource: "阵盘", cap: 8, hp: 2500, qi: 800, ling: 850, speed: 90,
-      mechanic: "每回合自生产生阵盘并布置大阵；设阵基期间其余大阵持续时间不减少；同名大阵不叠加，重复布置刷新持续时间。",
+      mechanic: "每回合自生产生阵盘并布置大阵；设阵基期间其余大阵持续时间不减少，重复布置叠加（上限12回合）；同名大阵不叠加。",
       skills: ["zhen_zhenji", "zhen_juling", "zhen_shaji", "zhen_sancai", "zhen_huichun", "zhen_douzhuan", "zhen_mihun", "zhen_bamen"], passives: ["tiandi", "hundun"] },
     "谋士": { role: "辅助 · 平均 · 混合", resource: "计谋", cap: 20, hp: 2500, qi: 800, ling: 800, speed: 105,
       mechanic: "通过布局积攒计谋并布置谋划陷阱，依据敌方行动触发减伤、落空或离间效果。",
@@ -129,19 +129,19 @@
     jiangu: { name: "剑骨", desc: "每100剑气+6%减伤（上限60%）；基础速度−25%；返还消耗剑气的25%；战斗开始获得300剑气" },
     jianxin: { name: "剑心通明", desc: "剑气获取+100%；基础速度+25%；溢出剑气上限1000，下一次消耗剑气时每有1点溢出剑气就+0.1%伤害（上限+100%）" },
     quankai: { name: "拳开经脉", desc: "每点拳罡+2%气血（上限40%）；拳罡消耗−50%；消耗拳罡后下一次行动加速25%" },
-    taiji: { name: "太极拳", desc: "基础减伤10%，每点拳罡+2%减伤（上限40%）；攻击与被攻击每段+1拳罡" },
+    taiji: { name: "太极生两仪", desc: "基础减伤10%，每点拳罡+2%减伤（上限40%）；攻击或被攻击时获得4拳罡" },
     dakai: { name: "大开大合", desc: "基础速度−15%；消耗刀芒可额外消耗50%换+50%增伤" },
     daowu: { name: "刀舞", desc: "每次消耗刀芒叠加5%速度（上限50%）；刀芒获取+25%；持续3回合，消耗时刷新" },
     wulei: { name: "五雷正法", desc: "每消耗1点符箓落下一道天雷：25%法伤，溅射1，阳属性" },
     jinguang: { name: "金光咒", desc: "回合结束符箓>5时消耗3：获得25%减伤一回合，被攻击时反伤80%阳属性法伤" },
     huaxue: { name: "化血", desc: "战斗开始生命1:1转化为血海；血海归零即死；友方恢复效率50%" },
     feixue: { name: "沸血", desc: "生命与血海独立；消耗血海的技能额外消耗1000，追加110%阴属性法伤" },
-    jishi: { name: "济世", desc: "悬壶获取量+50%；回合末消耗全部悬壶，治疗当前有效生命最低的存活角色，溢出部分的25%转化为该角色护盾" },
-    sandu: { name: "是药三分毒", desc: "回合结束剩余悬壶×40%转化为阴属性法伤，均摊给全体敌人（单次最多容量的40%）" },
+    jishi: { name: "济世", desc: "悬壶获取量+50%；回合末将悬壶投入生命百分比最低的友方（全员满血不治疗）；溢出治疗100%转护盾（单次最多50%最大生命），未用完的悬壶保留" },
+    sandu: { name: "是药三分毒", desc: "回合结束时先将悬壶的30%转化为阴属性法伤均摊全体敌人，再用剩余悬壶进行团队治疗" },
     gongsheng: { name: "共生蛊", desc: "战斗开始获得1只共生蛊；最大生命−50%；每只蛊虫+5%灵力、+10%生命" },
     wanshi: { name: "万噬蛊", desc: "敌人被攻击时，其身上每只蛊虫会追加一次20%阴属性法伤但蛊虫持续时间−1" },
-    tiandi: { name: "天地为阵基", desc: "阵盘上限+50%（8→12）；所有大阵持续时间+3回合" },
-    hundun: { name: "混沌分化", desc: "场上同时在守6座大阵时（大阵上限8座），我方技能伤害统一按150%克制系数结算" },
+    tiandi: { name: "天地为阵基", desc: "阵盘上限+50%（8→12）；每回合开始获得的阵盘数量+100%" },
+    hundun: { name: "混沌分化", desc: "场上同时在守4座大阵时（大阵上限8座），我方技能伤害统一按150%克制系数结算" },
     guidao: { name: "诡道也", desc: "敌人踩中谋划时造成100%阴属性法伤并获得 5 计谋；陷阱未触发则继续潜伏" },
     sunzi: { name: "孙子兵法", desc: "敌人每携带一个谋划获得10%易伤；如果布下的谋划在其回合开始时不会被触发则返还50%计谋" },
   };

@@ -128,7 +128,7 @@
 
     _monster_info(m, wave, difficulty, personality) {
       const hp = Math.ceil(m.hp * (1 + 0.065 * (wave - 1)) * difficulty);
-      const atk = Math.ceil(m.atk * (1 + 0.055 * (wave - 1)) * Math.min(1 + (difficulty - 1) * 0.5, 1.35));
+      const atk = Math.ceil(m.atk * (1 + 0.08 * (wave - 1)) * Math.min(1 + (difficulty - 1) * 0.5, 1.35));
       const spd = Math.ceil(m.speed * (1 + 0.010 * (wave - 1)));
       return {
         key: m.key, name: m.name, element: m.element, hp, atk, speed: spd,
@@ -193,11 +193,11 @@
     }
 
     _final_plan() {
-      const hp = Math.ceil(30000 * Math.pow(1.15, 4));
-      const atk = Math.ceil(700 * Math.pow(1.15, 4));
+      const hp = Math.ceil(15000 * Math.pow(1.15, 4));
+      const atk = Math.ceil(1050 * Math.pow(1.15, 4));
       const boss = {
         key: "final", name: "劫主", element: "阴",
-        hp, atk, speed: 66, personality: "狡诈",
+        hp, atk, speed: 99, personality: "狡诈",
         template: "最终", role: "最终头目", boss: true, final: true,
       };
       return {

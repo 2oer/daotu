@@ -12,6 +12,8 @@ const S = {
   selection: null,
   snapshotSeed: null,
   snapshotTeam: null,
+  lastHitId: null,
+  dockCollapsed: false,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -280,6 +282,7 @@ async function startBattle() {
   S.battle = res.state;
   S.run = res.run;
   S.selection = null;
+  S.lastHitId = null;
   go("battle");
   renderBattle();
 }
@@ -328,9 +331,23 @@ function resBarHtml(a) {
 /* 汇总敌人意图，给出每名队员的预计承伤与来源 */
 function incomingMap(actors) {
   const players = actors.filter((a) => a.side === "player" && a.alive !== false);
+  const sancai = players.some((p) => (p.buffs || []).some((b) => b.name === "三才阵"));
   const map = {};
+  const add = (t, amount, name) => {
+    const rec = map[t.id] || (map[t.id] = { total: 0, from: [] });
+    const net = Math.max(0, Math.ceil(amount * (1 - (t.damageReduce || 0))) - (t.shield || 0));
+    rec.total += net;
+    if (rec.from.indexOf(name) < 0) rec.from.push(name);
+  };
   for (const e of actors) {
     if (e.side !== "enemy" || e.alive === false || !e.intent || e.intent.action !== "attack") continue;
+    const raw = Math.trunc(e.intent.damage || 0);
+    if (sancai) {
+      // 三才阵：先汇总再均摊，标注来源
+      const share = raw / Math.max(1, players.length);
+      for (const p of players) add(p, share, `${e.name}(三才阵)`);
+      continue;
+    }
     const scope = e.intent.scope || "single";
     let targets;
     if (scope === "all") {
@@ -347,13 +364,7 @@ function incomingMap(actors) {
       const second = e.intent.secondTargetId ? players.find((p) => p.id === e.intent.secondTargetId) : null;
       if (second && targets.indexOf(second) < 0) targets.push(second);
     }
-    for (const t of targets) {
-      const rec = map[t.id] || (map[t.id] = { total: 0, from: [] });
-      const raw = Math.trunc(e.intent.damage || 0);
-      const net = Math.max(0, Math.ceil(raw * (1 - (t.damageReduce || 0))) - (t.shield || 0));
-      rec.total += net;
-      if (rec.from.indexOf(e.name) < 0) rec.from.push(e.name);
-    }
+    for (const t of targets) add(t, raw, e.name);
   }
   return map;
 }
@@ -375,7 +386,7 @@ function buffChips(a) {
       hit.turns = Math.max(hit.turns, Number(b.turns));
       return;
     }
-    const stacks = b.kind === "fuzhen" ? Math.max(1, Number(b.value || 1)) : 1;
+    const stacks = b.kind === "fuzhen" || b.kind === "yaowu" ? Math.max(1, Number(b.value || 1)) : 1;
     specials.push({ name: b.name, kind: b.kind, stacks, turns: Number(b.turns) });
   });
   let vul = 0;
@@ -424,9 +435,10 @@ function showUnitDetail(a) {
   $("#modal").classList.remove("hidden");
 }
 
-function unitNode(a, acting, selectableSide, incoming) {
+function unitNode(a, acting, selectableSide, incoming, picked, inRange) {
   const isPlayer = a.side === "player";
-  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : "") + (a.alive === false ? " dead" : ""));
+  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : "") + (picked ? " picked" : "") + (inRange && !picked ? " in-range" : "") + (a.alive === false ? " dead" : ""));
+  node.dataset.id = a.id;
   const cls = a.element ? `el ${esc(a.element)}` : "";
   const shieldPct = a.maxHp > 0 ? Math.min(100, (a.shield || 0) / a.maxHp * 100) : 0;
   const chips = buffChips(a);
@@ -467,7 +479,8 @@ function zhenPanelHtml(zhen) {
   const idle = inactive.length
     ? `<div class="zh-grid">${inactive.map((x) => `<span class="zh-chip off">${esc(x.name)}</span>`).join("")}</div>`
     : "";
-  const hd = zhen.hundun ? `<span class="zh-chip hundun">混沌 ${arrays.length}/6</span>` : "";
+  const arrn = arrays.length + ((zhen.zhenji || 0) > 0 ? 1 : 0);
+  const hd = zhen.hundun ? `<span class="zh-chip hundun">混沌 ${arrn}/4</span>` : "";
   return `<div class="zhen-panel side-panel">
     <div class="sp-head"><span class="sp-title">阵盘</span><span><b>${zhen.res}</b> <span class="muted">/ ${zhen.cap}</span> ${hd}</span></div>
     ${zj}${activeRows}${idle}
@@ -504,11 +517,17 @@ function renderBattle() {
   const hint = $("#battle-hint");
   const selSk = sel && pending ? pending.skills.find((s) => s.id === sel.skillId) : null;
   hint.className = "hint" + (selSk ? " acting" : pending ? " acting" : " enemy-turn");
-  hint.innerHTML = selSk
-    ? `<span class="dot"></span>选择目标 · 「${esc(selSk.name)}」<span class="muted">（再点技能可取消）</span>`
-    : pending
-      ? `<span class="dot"></span>${esc((actors.find((a) => a.id === actorId) || {}).name || "")} 的行动 · 择术而施`
-      : `<span class="dot"></span>敌方行动中…`;
+  let hintHtml;
+  if (selSk) {
+    if (sel.needsTarget && !sel.targetId) hintHtml = `<span class="dot"></span>选择目标 · 「${esc(selSk.name)}」<span class="muted">（点击单位）</span>`;
+    else if (sel.needsTarget) hintHtml = `<span class="dot"></span>已选目标 · 再次点击目标或技能确认释放`;
+    else hintHtml = `<span class="dot"></span>再次点击技能确认释放 · 「${esc(selSk.name)}」`;
+  } else if (pending) {
+    hintHtml = `<span class="dot"></span>${esc((actors.find((a) => a.id === actorId) || {}).name || "")} 的行动 · 择术而施`;
+  } else {
+    hintHtml = `<span class="dot"></span>敌方行动中…`;
+  }
+  hint.innerHTML = hintHtml;
 
   const party = $("#party");
   const foes = $("#foes");
@@ -517,21 +536,34 @@ function renderBattle() {
   const cnt = (list) => { const alive = list.filter((a) => a.alive !== false).length; return `${alive}/${list.length}`; };
   party.innerHTML = `<div class="side-title"><span>我方 · 道途同修</span><span class="cnt">${cnt(P)} 存续</span></div>`;
   foes.innerHTML = `<div class="side-title"><span>敌方 · ${st.wave ? "第" + st.wave + "波" : ""}${esc(st.waveLabel || "")}</span><span class="cnt">${cnt(E)} 尚存</span></div>`;
-  const order = (list) => list.slice().sort((a, b) => (a.alive === false ? 1 : 0) - (b.alive === false ? 1 : 0) || (b.hp / b.maxHp) - (a.hp / a.maxHp));
-  order(P).forEach((a) => {
-    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "player"), inc[a.id]);
-    if (sel && sel.side === "player") node.onclick = () => submitAction(a.id);
+  const rangeSet = new Set();
+  if (sel && sel.targetId && pending) {
+    const sk = pending.skills.find((s) => s.id === sel.skillId);
+    if (sk) for (const id of rangeIds(sel, sk, sel.side === "enemy" ? E : P)) rangeSet.add(id);
+  }
+  P.forEach((a) => {
+    const picked = !!(sel && sel.targetId === a.id);
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.needsTarget && sel.side === "player"), inc[a.id], picked, rangeSet.has(a.id));
+    if (sel && sel.needsTarget && sel.side === "player") node.onclick = () => pickTarget(a.id);
     party.appendChild(node);
   });
-  order(E).forEach((a) => {
-    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "enemy"), null);
-    if (sel && sel.side === "enemy") node.onclick = () => submitAction(a.id);
+  E.forEach((a) => {
+    const picked = !!(sel && sel.targetId === a.id);
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.needsTarget && sel.side === "enemy"), null, picked, rangeSet.has(a.id));
+    if (sel && sel.needsTarget && sel.side === "enemy") node.onclick = () => pickTarget(a.id);
     foes.appendChild(node);
   });
+  if (sel && rangeSet.size > 1) drawRangeBox(sel.side === "enemy" ? foes : party, rangeSet);
+  playHits(st.hits, actors);
   party.insertAdjacentHTML("beforeend", zhenPanelHtml(st.zhen) + loadoutPanelHtml(st.guPanel, "蛊虫") + loadoutPanelHtml(st.plotPanel, "陷阱"));
 
   const box = $("#battle-actions");
   box.innerHTML = "";
+  box.classList.toggle("collapsed", !!S.dockCollapsed);
+  box.insertAdjacentHTML("afterbegin",
+    `<button class="dock-toggle" id="dock-toggle" type="button">${S.dockCollapsed ? "展开技能坞 ▴" : "收起技能坞 ▾"}</button>`);
+  $("#dock-toggle").onclick = () => { S.dockCollapsed = !S.dockCollapsed; renderBattle(); };
+  document.body.classList.toggle("dock-collapsed", !!S.dockCollapsed);
   if (!pending) {
     box.innerHTML = `<div class="dock-wait">敌方运筹中…</div>`;
   } else {
@@ -554,8 +586,7 @@ function renderBattle() {
     pending.skills.forEach((s) => {
       const btn = el("button", "skill-btn elem-" + esc(s.element) + (sel && sel.skillId === s.id ? " on" : ""));
       let desc = esc(s.desc || "");
-      if (s.special === "bamen") { const bc = s.discCount || 0, ac = s.arrayCount || 0; desc = `耗 ${bc} 阵盘 + ${ac} 座阵，倍率 ${Math.min(500, Math.trunc(60 + 10 * (bc + ac)))}% 调和法伤`; }
-      if (s.special === "buzhen") desc = "立刻 +4 阵盘，聚灵阵在守时 +2（回合自生不受影响）";
+      if (s.special === "bamen") { const bc = s.discCount || 0; desc = `耗 ${bc} 阵盘（不撤大阵），倍率 ${Math.min(500, Math.trunc(60 + 10 * bc))}% 调和法伤`; }
       const sup = [];
       if (s.previewHeal) sup.push(`<span class="heal-n">治疗 ${s.previewHeal}</span>`);
       if (s.previewShield) sup.push(`<span class="shield-n">护盾 ${s.previewShield}</span>`);
@@ -571,7 +602,7 @@ function renderBattle() {
         ? `耗 ${Object.entries(s.cost).map(([k, v]) => `${esc(k)}${v}`).join(" ")}`
         : (label || (hasGain ? `得 ${Object.entries(s.gain).map(([k, v]) => `${esc(k)}${v}`).join(" ")}` : (s.actionLabel || "无消耗")));
       btn.innerHTML = `
-        <div class="row1"><span class="nm">${esc(s.name)}</span><span class="cost${gainish ? " gain" : ""}">${costTxt}</span></div>
+        <div class="row1"><span class="nm${s.specialReady ? " special" : ""}">${esc(s.name)}</span><span class="cost${gainish ? " gain" : ""}">${costTxt}</span></div>
         <div class="row2">${dmg}<span class="meta">${s.usable ? `${scopeLabel(s.scope, s.scopeN)} · ${s.timeCost}时` : esc(s.reason || "不可用")}</span></div>`;
       btn.disabled = !s.usable;
       btn.onclick = () => pickSkill(s);
@@ -592,21 +623,95 @@ function renderBattle() {
 function scopeLabel(sc, n = 0) {
   if (sc === "single") return "单体";
   if (sc === "splash") return `溅射${Number(n) || 0}`;
-  if (sc === "group") return `群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  if (sc === "group") return `群体${Number(n) || 0}`;
   if (sc === "all") return "全体";
-  if (sc === "ally_group") return `友方群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  if (sc === "ally_group") return `友方群体${Number(n) || 0}`;
   return ({ self: "自身", ally: "单体友方", ally_all: "我方全体", enemy: "单体敌方", enemy_all: "敌方全体", enemy_group: "敌方群体" })[sc] || sc;
 }
 
 function pickSkill(skill) {
   const pending = S.battle.pending;
   if (!pending) return;
-  if (S.selection && S.selection.skillId === skill.id) { S.selection = null; renderBattle(); return; }
-  if (["self", "ally_all", "ally_group"].includes(skill.scope)) {
-    submitAction(pending.actorId, skill.id);
+  const sel = S.selection;
+  if (sel && sel.skillId === skill.id) {
+    // 重复点击同一技能 = 确认释放（不再作为取消）
+    if (sel.needsTarget && !sel.targetId) { toast("请先选择目标"); return; }
+    submitAction(sel.needsTarget ? sel.targetId : pending.actorId, skill.id);
     return;
   }
-  S.selection = { skillId: skill.id, side: skill.scope === "ally" ? "player" : "enemy" };
+  const needsTarget = ["single", "splash", "group", "ally", "ally_group"].includes(skill.scope);
+  const side = !needsTarget ? null : (skill.scope.startsWith("ally") ? "player" : "enemy");
+  S.selection = { skillId: skill.id, side, targetId: null, needsTarget };
+  renderBattle();
+}
+
+/* 范围目标：群体按半径、溅射按距离 */
+function rangeIds(sel, skill, list) {
+  if (!sel || !sel.targetId) return [];
+  const idx = list.findIndex((a) => a.id === sel.targetId);
+  if (idx < 0) return [sel.targetId];
+  const n = Number(skill.scopeN || 0);
+  if (skill.scope === "group" || skill.scope === "ally_group") {
+    return list.slice(Math.max(0, idx - n), idx + n + 1).map((a) => a.id);
+  }
+  if (skill.scope === "splash") {
+    return list.filter((a, i) => Math.abs(i - idx) <= n).map((a) => a.id);
+  }
+  return [sel.targetId];
+}
+
+function drawRangeBox(host, ids) {
+  const nodes = Array.from(host.querySelectorAll(".unit")).filter((n) => ids.has(n.dataset.id));
+  if (nodes.length < 2) return;
+  let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const n of nodes) {
+    top = Math.min(top, n.offsetTop);
+    left = Math.min(left, n.offsetLeft);
+    right = Math.max(right, n.offsetLeft + n.offsetWidth);
+    bottom = Math.max(bottom, n.offsetTop + n.offsetHeight);
+  }
+  const box = el("div", "range-box");
+  box.style.top = `${top - 5}px`;
+  box.style.left = `${left - 5}px`;
+  box.style.width = `${right - left + 10}px`;
+  box.style.height = `${bottom - top + 10}px`;
+  host.appendChild(box);
+}
+
+/* 受伤动画：友方闪红，敌方按属性闪金/蓝/棕；伤害数字 1 秒淡出 */
+const HIT_CLASS = { "阳": "hit-yang", "阴": "hit-yin", "调和": "hit-harmony" };
+const DMG_CLASS = { "阳": "dmg-yang", "阴": "dmg-yin", "调和": "dmg-harmony" };
+function playHits(hits, actors) {
+  if (!hits || !hits.length) return;
+  const maxId = hits[hits.length - 1].id;
+  if (S.lastHitId == null) { S.lastHitId = maxId; return; }
+  const fresh = hits.filter((h) => h.id > S.lastHitId);
+  S.lastHitId = maxId;
+  if (!fresh.length) return;
+  const units = Array.from(document.querySelectorAll("#party .unit, #foes .unit"));
+  for (const h of fresh) {
+    const a = (actors || []).find((x) => x.id === h.targetId);
+    if (!a) continue;
+    const unit = units.find((n) => n.dataset.id === h.targetId);
+    if (!unit) continue;
+    const isPlayer = a.side === "player";
+    const cls = isPlayer ? "hit-friend" : (HIT_CLASS[h.element] || "hit-harmony");
+    unit.classList.add(cls);
+    const num = el("span", "dmg-float " + (isPlayer ? "dmg-red" : (DMG_CLASS[h.element] || "dmg-harmony")), `-${h.amount}`);
+    unit.appendChild(num);
+    setTimeout(() => { num.remove(); unit.classList.remove(cls); }, 1000);
+  }
+}
+
+/* 点击单位：先选中，再次点击同一单位才释放 */
+function pickTarget(id) {
+  const sel = S.selection;
+  if (!sel || !sel.needsTarget) return;
+  if (sel.targetId === id) {
+    submitAction(id, sel.skillId);
+    return;
+  }
+  sel.targetId = id;
   renderBattle();
 }
 
@@ -711,6 +816,7 @@ async function restartBattle() {
   S.battle = res.state;
   S.run = res.run;
   S.selection = null;
+  S.lastHitId = null;
   go("battle");
   renderBattle();
 }
@@ -932,6 +1038,7 @@ async function buildUiPreviewData() {
   const started = await api(`/api/run/${S.runId}/battle/start`, "POST", {});
   S.battle = started.state;
   S.run = started.run;
+  S.lastHitId = null;
   // 预览用示例数据：路线、拍卖会与终章
   S.run.route = [
     { label: "稳妥", difficulty: 1, reward: 120, enemies: [{ name: "山魈", element: "阴" }, { name: "石傀", element: "土" }] },

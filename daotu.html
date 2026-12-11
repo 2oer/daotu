@@ -205,7 +205,8 @@ input, select {
   --enemy-tint: rgba(181, 86, 63, .05);
   --player-tint: rgba(91, 127, 166, .05);
 }
-.page.battle { padding-bottom: calc(152px + env(safe-area-inset-bottom)); }
+.page.battle { padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
+body.dock-collapsed .page.battle { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 
 /* 战斗布局：时间轴只挤压敌方区域，我方与日志保持全宽 */
 .foes-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -291,12 +292,71 @@ input, select {
 }
 .unit.targetable { cursor: pointer; border-color: var(--accent); }
 .unit.targetable:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(122,92,62,.14); }
+.unit.picked {
+  opacity: .8;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(122,92,62,.5);
+}
+.unit.picked:hover {
+  box-shadow: 0 0 0 2px rgba(122,92,62,.5);
+  transform: none;
+}
+.unit.in-range {
+  border-color: rgba(122,92,62,.55);
+  box-shadow: inset 0 0 0 1px rgba(122,92,62,.3);
+  opacity: .94;
+}
+.foes, .party { position: relative; }
+.range-box {
+  position: absolute;
+  border: 2px solid rgba(122,92,62,.45);
+  border-radius: 14px;
+  pointer-events: none;
+}
 .unit.targetable::before {
   content: "◈ 点击施术"; position: absolute; right: 10px; top: -8px;
   font-size: 9px; color: #fff; background: var(--accent); padding: 1px 6px; border-radius: 999px;
 }
 .unit.dead { opacity: .32; filter: grayscale(.6); }
 .unit.dead .bar, .unit.dead .intent { display: none; }
+
+/* 受伤动画：友方红、敌方按属性金/蓝/棕，0.25s */
+.unit.hit-friend { animation: hit-friend .25s ease-out; }
+.unit.hit-yang { animation: hit-yang .25s ease-out; }
+.unit.hit-yin { animation: hit-yin .25s ease-out; }
+.unit.hit-harmony { animation: hit-harmony .25s ease-out; }
+@keyframes hit-friend {
+  from { background: #ffe1dd; border-color: #d9534f; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-yang {
+  from { background: #fff2d4; border-color: #d4a63c; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-yin {
+  from { background: #e1ebf8; border-color: #4f74ad; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-harmony {
+  from { background: #f0e6d8; border-color: #9a7b52; }
+  to { background: var(--card); border-color: var(--line); }
+}
+.dmg-float {
+  position: absolute; right: 10px; top: 4px; z-index: 6;
+  font-weight: 800; font-size: 17px; pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(255,255,255,.8);
+  animation: dmg-fly 1s ease-out forwards;
+}
+.dmg-float.dmg-red { color: #c0392b; }
+.dmg-float.dmg-yang { color: #b8860b; }
+.dmg-float.dmg-yin { color: #3d6fb4; }
+.dmg-float.dmg-harmony { color: #8a6a45; }
+@keyframes dmg-fly {
+  0% { opacity: 0; transform: translateY(6px) scale(.92); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px) scale(1.06); }
+}
 .unit .head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
 .unit .name-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .unit .name { font-weight: 600; }
@@ -425,6 +485,7 @@ input, select {
 }
 .skill-btn .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .skill-btn .nm { font-weight: 600; }
+.skill-btn .nm.special { border-bottom: 2px solid #9ad9b0; padding-bottom: 1px; }
 .skill-btn .nm .lock { font-size: 10px; color: var(--muted); font-weight: 400; margin-left: 3px; }
 .skill-btn .cost { font-size: 10px; color: var(--qi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .skill-btn .cost.gain { color: var(--accent); }
@@ -445,6 +506,15 @@ input, select {
 .skill-btn.elem-阳::before { background: var(--yang); }
 .skill-btn.elem-调和::before { background: var(--harmony); }
 .dock-wait { text-align: center; font-size: 12px; color: var(--muted); padding: 12px 0; }
+.dock-toggle {
+  display: block; margin: 0 0 4px auto;
+  background: transparent; border: none; color: var(--muted);
+  font-family: inherit; font-size: 10px; padding: 1px 2px; cursor: pointer;
+}
+.dock-toggle:active { color: var(--accent); }
+.dock.collapsed .dock-actor,
+.dock.collapsed .skills,
+.dock.collapsed .dock-wait { display: none; }
 
 .log-wrap { margin-top: 10px; }
 .log-wrap summary { font-size: 12px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 5px; }
@@ -796,24 +866,24 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
   S({ id: "sword_feijian", name: "飞剑", element: "阴", scope: "single", magic_rate: 0.75, time_cost: 0.7, gain: { "剑气": 300 }, desc: "获取300剑气" });
 
   // 武夫
-  S({ id: "wu_beng", name: "崩拳", element: "阳", scope: "single", phys_rate: 0.55, time_cost: 0.7, gain: { "拳罡": 3 } });
-  S({ id: "wu_yun", name: "云手", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7 });
+  S({ id: "wu_beng", name: "崩拳", element: "阳", scope: "single", phys_rate: 0.55, time_cost: 0.7, gain: { "拳罡": 6 }, desc: "技55%，获得6拳罡" });
+  S({ id: "wu_yun", name: "云手", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7, gain: { "拳罡": 4 }, desc: "技60%，获得4拳罡" });
   S({ id: "wu_die", name: "叠浪", element: "阴", scope: "single", phys_rate: 0.75, time_cost: 0.75, desc: "若上一次行动回合消耗了 拳罡 则这回合使用 叠浪 可以获得 1 额外回合"});
-  S({ id: "wu_xu", name: "蓄势", element: "调和", scope: "self", time_cost: 0.7, gain: { "拳罡": 4 }, special: "xushi", desc: "下一次技能时间系数−0.2" });
-  S({ id: "wu_tongbi", name: "通臂拳", element: "阳", scope: "single", phys_rate: 1.20, time_cost: 1.2, cost: { "拳罡": 5 }, desc: "技70%＋50%，消耗5拳罡" });
-  S({ id: "wu_bengshan", name: "崩山", element: "阴", scope: "single", phys_rate: 1.80, time_cost: 1.8, cost: { "拳罡": 8 }, desc: "技100%＋80%，消耗8拳罡" });
-  S({ id: "wu_chuanxin", name: "穿心", element: "阴", scope: "single", phys_rate: 0.90, time_cost: 0.9, cost: { "拳罡": 6 }, special: "chuanxin", desc: "附加经脉断裂（受伤+15%，持续到目标下次行动）" });
+  S({ id: "wu_xu", name: "蓄势", element: "调和", scope: "self", time_cost: 1.5, gain: { "拳罡": 10 }, special: "xushi", desc: "获得10拳罡；下一次行动伤害+30%、速度−25%" });
+  S({ id: "wu_tongbi", name: "通臂拳", element: "阳", scope: "single", phys_rate: 1.20, time_cost: 1.2, cost: { "拳罡": 4 }, desc: "技120%，消耗4拳罡" });
+  S({ id: "wu_bengshan", name: "崩山", element: "阴", scope: "single", phys_rate: 1.80, time_cost: 1.8, cost: { "拳罡": 8 }, desc: "技180%，消耗8拳罡" });
+  S({ id: "wu_chuanxin", name: "穿心", element: "阴", scope: "single", phys_rate: 0.90, time_cost: 0.9, cost: { "拳罡": 2 }, special: "chuanxin", desc: "消耗2拳罡；附加经脉断裂（受伤+15%，持续到目标下次行动）" });
   S({ id: "wu_baoyuanshouyi", name: "抱元守一", element: "阳", scope: "single", time_cost: 2.0, special: "baoyuanshouyi", desc: "消耗全部拳罡，技50%＋12%×消耗" });
 
   // 刀客
-  S({ id: "dao_modao", name: "磨刀", element: "调和", scope: "single", phys_rate: 0.35, time_cost: 0.5, gain: { "刀芒": 30 } });
-  S({ id: "dao_kuaidao", name: "快刀", element: "阳", scope: "single", phys_rate: 0.50, time_cost: 0.7, gain: { "刀芒": 15 } });
-  S({ id: "dao_heng", name: "横扫", element: "阴", scope: "group", phys_rate: 0.30, time_cost: 0.7, gain: { "刀芒": 10 }, scope_n: 2 });
-  S({ id: "dao_feng", name: "风卷", element: "调和", scope: "group", phys_rate: 0.25, time_cost: 0.7, gain: { "刀芒": 15 }, scope_n: 2 });
-  S({ id: "dao_duanyue", name: "断岳", element: "阳", scope: "single", phys_rate: 1.60, time_cost: 1.6, cost: { "刀芒": 20 } });
-  S({ id: "dao_qianren", name: "千刃", element: "阴", scope: "group", phys_rate: 0.90, time_cost: 0.9, cost: { "刀芒": 25 }, scope_n: 2 });
-  S({ id: "dao_xianzhen", name: "陷阵", element: "阳", scope: "all", phys_rate: 0.45, time_cost: 0.7, cost: { "刀芒": 15 } });
-  S({ id: "dao_yidao", name: "一刀两断", element: "阴", scope: "group", phys_rate: 2.00, time_cost: 2.0, cost: { "刀芒": 40 }, scope_n: 2 });
+  S({ id: "dao_modao", name: "磨刀", element: "调和", scope: "single", phys_rate: 0.35, time_cost: 0.5, gain: { "刀芒": 60 }, desc: "技35%，获得60刀芒；为下一次耗刀芒技能叠1层+35%（最多2层，消耗后清零）" });
+  S({ id: "dao_kuaidao", name: "快刀", element: "阳", scope: "single", phys_rate: 0.50, time_cost: 0.7, gain: { "刀芒": 30 }, desc: "技50%，获得30刀芒；下一回合未耗刀芒则速度+25%（1回合）" });
+  S({ id: "dao_heng", name: "横扫", element: "阴", scope: "group", phys_rate: 0.30, time_cost: 0.7, gain: { "刀芒": 10 }, scope_n: 2, desc: "群体半径2，技30%，获得10刀芒" });
+  S({ id: "dao_feng", name: "风卷", element: "调和", scope: "group", phys_rate: 0.25, time_cost: 0.7, gain: { "刀芒": 15 }, scope_n: 2, desc: "群体半径2，技25%，获得15刀芒" });
+  S({ id: "dao_duanyue", name: "断岳", element: "阳", scope: "single", phys_rate: 1.60, time_cost: 1.6, cost: { "刀芒": 20 }, desc: "技160%，消耗20刀芒" });
+  S({ id: "dao_qianren", name: "千刃", element: "阴", scope: "group", phys_rate: 0.90, time_cost: 0.9, cost: { "刀芒": 25 }, scope_n: 2, desc: "群体半径2，技90%，消耗25刀芒" });
+  S({ id: "dao_xianzhen", name: "陷阵", element: "阳", scope: "all", phys_rate: 0.45, time_cost: 0.7, cost: { "刀芒": 15 }, desc: "敌方全体技45%，消耗15刀芒；按已损失生命增伤，封顶+50%" });
+  S({ id: "dao_yidao", name: "一刀两断", element: "阴", scope: "group", phys_rate: 2.00, time_cost: 2.0, cost: { "刀芒": 40 }, scope_n: 2, desc: "群体半径2，技200%，消耗40刀芒" });
 
   // 天师
   S({ id: "tian_daojian", name: "道剑", element: "调和", scope: "single", phys_rate: 0.60, time_cost: 0.7, gain: { "符箓": 5 }, desc: "技60%，获得5符箓" });
@@ -856,14 +926,14 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
   S({ id: "gu_gubao", name: "蛊爆", element: "阴", scope: "self", time_cost: 0.7, special: "gubao", desc: "消耗全部蛊虫，每只恢复20%最大生命，溢出均摊队友" });
 
   // 阵师
-  S({ id: "zhen_mihun", name: "迷魂阵", element: "阴", scope: "enemy_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_mihun", desc: "敌方全体速度−10%，2回合" });
+  S({ id: "zhen_mihun", name: "迷魂阵", element: "阴", scope: "enemy_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_mihun", desc: "敌方全体速度−10%，我方全体速度+10%，2回合" });
   S({ id: "zhen_juling", name: "聚灵阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_juling", desc: "我方全体灵力+25%，3回合" });
   S({ id: "zhen_shaji", name: "杀机阵", element: "阳", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 2 }, special: "array_shaji", desc: "我方全体伤害+10%，2回合" });
-  S({ id: "zhen_huichun", name: "回春阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_huichun", desc: "回合结束恢复已损失生命的25%，5回合" });
-  S({ id: "zhen_bamen", name: "八门齐开", element: "阳", scope: "enemy_all", time_cost: 1.5, special: "bamen", desc: "耗尽所有阵盘并撤去大阵，基础60%+每份10%增幅，总倍率最高500%调和法伤" });
+  S({ id: "zhen_huichun", name: "回春阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 1 }, special: "array_huichun", desc: "回合结束恢复已损失生命的50%，5回合" });
+  S({ id: "zhen_bamen", name: "八门齐开", element: "阳", scope: "enemy_all", time_cost: 1.5, special: "bamen", desc: "耗尽所有阵盘（不撤大阵），基础60%+每枚阵盘10%，总倍率最高500%调和法伤" });
   S({ id: "zhen_douzhuan", name: "斗转星移阵", element: "调和", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 3 }, special: "array_douzhuan", desc: "造成伤害时恢复20%伤害量，1回合" });
   S({ id: "zhen_sancai", name: "三才阵", element: "阴", scope: "ally_all", time_cost: 0.7, cost: { "阵盘": 2 }, special: "array_sancai", desc: "受到伤害均摊给全体，全体减伤10%，1回合" });
-  S({ id: "zhen_zhenji", name: "设阵基", element: "阳", scope: "self", time_cost: 1.0, gain: { "阵盘": 3 }, special: "array_zhenji", desc: "获得3阵盘并立起阵基（3回合）：阵基在守时其余大阵持续时间不减少，重复布置刷新持续时间" });
+  S({ id: "zhen_zhenji", name: "设阵基", element: "阳", scope: "self", time_cost: 1.0, gain: { "阵盘": 2 }, special: "array_zhenji", desc: "获得2阵盘并立起阵基（3回合）：阵基在守时其余大阵不衰减；重复布置额外+3回合，上限12回合" });
 
   // 谋士
   S({ id: "mou_buju", name: "布局", element: "调和", scope: "single", phys_rate: 0.30, magic_rate: 0.20, time_cost: 0.7, gain: { "计谋": 8 }, special: "buju", desc: "场上每存在攻击意图的敌人时就额外获得2计谋" });
@@ -892,13 +962,13 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       mechanic: "攻击与技能围绕血海积攒和消耗；化血时血海替代生命，血海归零即阵亡。",
       skills: ["xue_yin", "xue_shi", "xue_ning", "xue_zhou", "xue_ren", "xue_he", "xue_yang", "xue_yuan"], passives: ["huaxue", "feixue"] },
     "医者": { role: "辅助 · 平均 · 法术", resource: "悬壶", cap: 0, hp: 2600, qi: 750, ling: 850, speed: 100,
-      mechanic: "常规：回合末悬壶自动灌注受伤队友。济世：获取 +50%，全部治疗有效生命最低者，溢出 25% 转为护盾。",
+      mechanic: "常规：回合末悬壶自动灌注受伤队友。济世：获取 +50%，回合末集中治疗生命百分比最低的友方，溢出治疗 100% 转护盾（单次上限 50% 最大生命），剩余悬壶保留。",
       skills: ["yi_miao", "yi_nang", "yi_xuan", "yi_feizhen", "yi_jin", "yi_yaoyin", "yi_changbaicao", "yi_renxin"], passives: ["jishi", "sandu"] },
     "蛊巫": { role: "辅助 · 对单 · 混合", resource: "蛊虫", cap: 8, hp: 2400, qi: 800, ling: 800, speed: 105,
       mechanic: "技能为我方或敌方附蛊，不同蛊持续产生伤害、治疗或控制，蛊爆可统一回收。",
       skills: ["gu_shixin", "gu_fuzu", "gu_shigu", "gu_fuxue", "gu_huiling", "gu_yangxue", "gu_fusheng", "gu_gubao"], passives: ["gongsheng", "wanshi"] },
     "阵师": { role: "辅助 · 平均 · 法术", resource: "阵盘", cap: 8, hp: 2500, qi: 800, ling: 850, speed: 90,
-      mechanic: "每回合自生产生阵盘并布置大阵；设阵基期间其余大阵持续时间不减少；同名大阵不叠加，重复布置刷新持续时间。",
+      mechanic: "每回合自生产生阵盘并布置大阵；设阵基期间其余大阵持续时间不减少，重复布置叠加（上限12回合）；同名大阵不叠加。",
       skills: ["zhen_zhenji", "zhen_juling", "zhen_shaji", "zhen_sancai", "zhen_huichun", "zhen_douzhuan", "zhen_mihun", "zhen_bamen"], passives: ["tiandi", "hundun"] },
     "谋士": { role: "辅助 · 平均 · 混合", resource: "计谋", cap: 20, hp: 2500, qi: 800, ling: 800, speed: 105,
       mechanic: "通过布局积攒计谋并布置谋划陷阱，依据敌方行动触发减伤、落空或离间效果。",
@@ -909,19 +979,19 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     jiangu: { name: "剑骨", desc: "每100剑气+6%减伤（上限60%）；基础速度−25%；返还消耗剑气的25%；战斗开始获得300剑气" },
     jianxin: { name: "剑心通明", desc: "剑气获取+100%；基础速度+25%；溢出剑气上限1000，下一次消耗剑气时每有1点溢出剑气就+0.1%伤害（上限+100%）" },
     quankai: { name: "拳开经脉", desc: "每点拳罡+2%气血（上限40%）；拳罡消耗−50%；消耗拳罡后下一次行动加速25%" },
-    taiji: { name: "太极拳", desc: "基础减伤10%，每点拳罡+2%减伤（上限40%）；攻击与被攻击每段+1拳罡" },
+    taiji: { name: "太极生两仪", desc: "基础减伤10%，每点拳罡+2%减伤（上限40%）；攻击或被攻击时获得4拳罡" },
     dakai: { name: "大开大合", desc: "基础速度−15%；消耗刀芒可额外消耗50%换+50%增伤" },
     daowu: { name: "刀舞", desc: "每次消耗刀芒叠加5%速度（上限50%）；刀芒获取+25%；持续3回合，消耗时刷新" },
     wulei: { name: "五雷正法", desc: "每消耗1点符箓落下一道天雷：25%法伤，溅射1，阳属性" },
     jinguang: { name: "金光咒", desc: "回合结束符箓>5时消耗3：获得25%减伤一回合，被攻击时反伤80%阳属性法伤" },
     huaxue: { name: "化血", desc: "战斗开始生命1:1转化为血海；血海归零即死；友方恢复效率50%" },
     feixue: { name: "沸血", desc: "生命与血海独立；消耗血海的技能额外消耗1000，追加110%阴属性法伤" },
-    jishi: { name: "济世", desc: "悬壶获取量+50%；回合末消耗全部悬壶，治疗当前有效生命最低的存活角色，溢出部分的25%转化为该角色护盾" },
-    sandu: { name: "是药三分毒", desc: "回合结束剩余悬壶×40%转化为阴属性法伤，均摊给全体敌人（单次最多容量的40%）" },
+    jishi: { name: "济世", desc: "悬壶获取量+50%；回合末将悬壶投入生命百分比最低的友方（全员满血不治疗）；溢出治疗100%转护盾（单次最多50%最大生命），未用完的悬壶保留" },
+    sandu: { name: "是药三分毒", desc: "回合结束时先将悬壶的30%转化为阴属性法伤均摊全体敌人，再用剩余悬壶进行团队治疗" },
     gongsheng: { name: "共生蛊", desc: "战斗开始获得1只共生蛊；最大生命−50%；每只蛊虫+5%灵力、+10%生命" },
     wanshi: { name: "万噬蛊", desc: "敌人被攻击时，其身上每只蛊虫会追加一次20%阴属性法伤但蛊虫持续时间−1" },
-    tiandi: { name: "天地为阵基", desc: "阵盘上限+50%（8→12）；所有大阵持续时间+3回合" },
-    hundun: { name: "混沌分化", desc: "场上同时在守6座大阵时（大阵上限8座），我方技能伤害统一按150%克制系数结算" },
+    tiandi: { name: "天地为阵基", desc: "阵盘上限+50%（8→12）；每回合开始获得的阵盘数量+100%" },
+    hundun: { name: "混沌分化", desc: "场上同时在守4座大阵时（大阵上限8座），我方技能伤害统一按150%克制系数结算" },
     guidao: { name: "诡道也", desc: "敌人踩中谋划时造成100%阴属性法伤并获得 5 计谋；陷阱未触发则继续潜伏" },
     sunzi: { name: "孙子兵法", desc: "敌人每携带一个谋划获得10%易伤；如果布下的谋划在其回合开始时不会被触发则返还50%计谋" },
   };
@@ -1119,13 +1189,18 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     return n;
   }
 
+  // 共生蛊不占蛊虫位，但仍按“一只蛊”计入灵力与生命加成
+  function gu_bonus_count(actor) {
+    return gu_count_non_gongsheng(actor) + (actor.extra && actor.extra.gongsheng ? 1 : 0);
+  }
+
   function stat_percent(actor, kind) {
     let pct = Number(actor.percent_bonus[kind] ?? 0) + buff_sum(actor, kind + "_pct");
     if (actor.passive === "quankai" && kind === "qi") {
       pct += Math.min(0.40, (actor.resources["拳罡"] || 0) * 0.02);
     }
     if (actor.passive === "gongsheng" && kind === "ling") {
-      pct += 0.05 * gu_count_non_gongsheng(actor);
+      pct += 0.05 * gu_bonus_count(actor);
     }
     return pct;
   }
@@ -1134,7 +1209,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     let base = actor.base_hp + Number(actor.flat_bonus.hp ?? 0);
     base *= 1 + Number(actor.percent_bonus.hp ?? 0) + buff_sum(actor, "hp_pct");
     if (actor.passive === "gongsheng") {
-      base *= 0.5 + 0.10 * gu_count_non_gongsheng(actor);
+      base *= 0.5 + 0.10 * gu_bonus_count(actor);
     }
     return Math.max(1, ceil(base));
   }
@@ -1471,8 +1546,9 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       engine.gain_res(actor, "计谋", 10);
     } else if (prof === "蛊巫") {
       if (actor.passive === "gongsheng") {
+        actor.extra.gongsheng = true;
         actor.max_hp = damage.max_hp_of(actor);
-        engine.attach_gu(actor, "共生蛊", actor);
+        engine.add_buff(actor, "共生蛊", "gongsheng", 1, -1, "gongsheng");
       }
     } else if (prof === "医者") {
       engine.hulu_cap = Math.trunc(engine.players.reduce((s, p) => s + damage.max_hp_of(p), 0) * 1.2);
@@ -1493,8 +1569,9 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       }
     }
     if (actor.profession === "阵师") {
-      // 阵盘自生：每回合开始固定 +1，聚灵阵在守再 +1
-      const gain = 1 + (engine.has_array(actor, "juling") ? 1 : 0);
+      // 阵盘自生：每回合开始固定 +1，聚灵阵在守再 +1；天地为阵基使获取量翻倍
+      let gain = 1 + (engine.has_array(actor, "juling") ? 1 : 0);
+      if (actor.passive === "tiandi") gain *= 2;
       engine.gain_res(actor, "阵盘", gain);
       engine.log_text(`${actor.name} 阵盘运转：+${gain} 阵盘`);
     }
@@ -1508,7 +1585,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         engine.spend_res(actor, "符箓", 3);
         engine.add_buff(actor, "金光咒", "reduce", 0.25, 1);
         actor.extra.retaliate = 0.80;
-        _fulu_spent(engine, actor);
+        _fulu_spent(engine, actor, 3);
       }
     } else if (prof === "医者") {
       _medic_turn_end(engine, actor);
@@ -1569,10 +1646,10 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         }
         engine.sync_gu(target);
       }
-      if (attacker.passive === "taiji") engine.gain_res(attacker, "拳罡", 1);
+      if (attacker.passive === "taiji") engine.gain_res(attacker, "拳罡", 4);
     }
     if (target && target.side === "player") {
-      if (target.passive === "taiji") engine.gain_res(target, "拳罡", 1);
+      if (target.passive === "taiji") engine.gain_res(target, "拳罡", 4);
       if (target.extra.retaliate && attacker && attacker.alive) {
         const dmg = damage.ceil(damage.effective_stat(target, "ling") * 0.80);
         engine.deal_damage(attacker, dmg, target, "阳");
@@ -1580,24 +1657,25 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     }
   }
 
-  function _fulu_spent(engine, actor) {
-    const stacks = (actor.extra.fuzhen_stacks || 0) + 1;
-    engine.log_text(`${actor.name} 消耗符箓，符阵叠至 ${stacks} 层`);
-    if (stacks < 5) {
-      actor.extra.fuzhen_stacks = stacks;
-      engine.add_buff(actor, "符阵", "fuzhen", stacks, -1);
-      return;
+  // 符阵：按实际消耗的符箓点数叠层（不是按技能次数）
+  function _fulu_spent(engine, actor, n) {
+    const add = Math.max(1, Math.trunc(n || 1));
+    let stacks = (actor.extra.fuzhen_stacks || 0) + add;
+    engine.log_text(`${actor.name} 消耗 ${add} 符箓，符阵叠至 ${stacks} 层`);
+    while (stacks >= 5) {
+      stacks -= 5;
+      const enemies = engine.enemies_alive();
+      let total = 0;
+      for (const e of enemies) {
+        const [amount] = damage.damage_of(actor, e, 0.0, 1.0, "阳", 0, engine.coeff_override(actor));
+        total += amount;
+        engine.deal_damage(e, amount, actor, "阳");
+      }
+      engine.log_text(`符阵 5 层爆发：对 ${enemies.length} 名敌人各造成 100% 阳属性法伤，总计 ${total} 点`);
     }
-    actor.extra.fuzhen_stacks = 0;
+    actor.extra.fuzhen_stacks = stacks;
     actor.buffs = actor.buffs.filter((b) => b.name !== "符阵");
-    const enemies = engine.enemies_alive();
-    let total = 0;
-    for (const e of enemies) {
-      const [amount] = damage.damage_of(actor, e, 0.0, 1.0, "阳", 0, engine.coeff_override(actor));
-      total += amount;
-      engine.deal_damage(e, amount, actor, "阳");
-    }
-    engine.log_text(`符阵 5 层爆发：对 ${enemies.length} 名敌人各造成 100% 阳属性法伤，总计 ${total} 点`);
+    if (stacks > 0) engine.add_buff(actor, "符阵", "fuzhen", stacks, -1);
   }
 
   function on_skill(engine, actor, skill, targets, spent, total_damage) {
@@ -1638,10 +1716,10 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         const enemies = engine.enemies_alive();
         if (!enemies.length) break;
         const main = enemies[0];
-        engine.extra_hit(actor, main, 0.0, 0.25, "阳", 1, "天雷");
+        engine.thunder_strike(actor, main);
       }
     }
-    if (prof === "天师" && spent["符箓"]) _fulu_spent(engine, actor);
+    if (prof === "天师" && spent["符箓"]) _fulu_spent(engine, actor, spent["符箓"]);
 
     if (prof === "医者") _medic_skill(engine, actor, skill, targets, total_damage);
     else if (prof === "蛊巫") _gu_skill(engine, actor, skill, targets);
@@ -1663,6 +1741,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       const w = actor.extra.yaowu || (actor.extra.yaowu = { stacks: 0, turns: 0 });
       w.stacks = Math.min(8, w.stacks + add);
       w.turns = 3;
+      w.applied = engine.action_count;
     }
     if (sp === "renxin") {
       const pool = Math.floor((actor.resources["悬壶"] || 0) / 2);
@@ -1688,23 +1767,27 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         for (const e of enemies) engine.deal_damage(e, share, actor, "阴");
         engine.log_text(`药雾 ${stacks} 层：对 ${enemies.length} 名敌人各造成 ${share} 点阴属性法伤`);
       }
-      engine.gain_res(actor, "悬壶", stacks * 150, engine.hulu_cap);
-      w.turns -= 1;
-      if (w.turns <= 0) w.stacks = 0;
+      engine.gain_res(actor, "悬壶", stacks * Math.ceil(damage.max_hp_of(actor) * 0.20), engine.hulu_cap);
+      if (w.applied !== engine.action_count) {
+        w.turns -= 1;
+        if (w.turns <= 0) w.stacks = 0;
+      }
     }
-    if (actor.passive === "jishi") _jishi_water(engine, actor);
-    else _water_fill(engine, actor);
     if (actor.passive === "sandu") {
-      const pool = actor.resources["悬壶"] || 0;
-      const convert = Math.min(Math.trunc(pool * 0.40), Math.trunc(engine.hulu_cap * 0.40));
+      const pool = Math.max(0, Math.trunc(actor.resources["悬壶"] || 0));
+      const convert = Math.trunc(pool * 0.30);
       const enemies = engine.enemies_alive();
       if (convert > 0 && enemies.length) {
         actor.resources["悬壶"] = pool - convert;
         const share = Math.floor(convert / enemies.length);
         for (const e of enemies) engine.deal_damage(e, share, actor, "阴");
-        engine.log_text(`是药三分毒：${convert} 悬壶转化为法伤，均摊 ${share}`);
+        engine.log_text(`是药三分毒：${convert} 悬壶转化为法伤，均摊 ${share}；剩余 ${actor.resources["悬壶"]} 悬壶用于治疗`);
       }
+      _water_fill(engine, actor);
+      return;
     }
+    if (actor.passive === "jishi") _jishi_water(engine, actor);
+    else _water_fill(engine, actor);
   }
 
   function _pct(actor) {
@@ -1718,30 +1801,45 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     if (pool <= 0 || !members.length) return;
     let target = members[0];
     for (const m of members.slice(1)) {
-      const hp = m.extra.huaxue ? (m.resources["血海"] || 0) : m.hp;
-      const low = target.extra.huaxue ? (target.resources["血海"] || 0) : target.hp;
-      if (hp < low || (hp === low && m.slot < target.slot)) target = m;
+      const d = _pct(m) - _pct(target);
+      if (d < -1e-9 || (Math.abs(d) <= 1e-9 && m.slot < target.slot)) target = m;
     }
-    let healed = 0, spent = 0;
-    if (target.extra.huaxue) {
-      // 化血保留友方恢复效率 50%；有效生命以血海计，最高补至最大生命
-      const before = target.resources["血海"] || 0;
-      const missing = Math.max(0, target.max_hp - before);
-      const used = Math.min(pool, missing * 2);
-      target.resources["血海"] = Math.min(cap_of(target, "血海"), before + Math.trunc(used / 2));
-      healed = target.resources["血海"] - before;
-      spent = healed * 2;
-    } else {
-      const before = target.hp;
-      engine.heal_unit(target, pool);
-      healed = target.hp - before;
-      spent = healed;
+    if (_pct(target) >= 1.0) {
+      engine.log_text(`济世：我方生命均满，保留 ${pool} 悬壶`);
+      return;
     }
-    const overflow = Math.max(0, pool - spent);
-    const shield = Math.trunc(overflow * 0.25);
-    target.shield += shield;
-    healer.resources["悬壶"] = 0;
-    engine.log_text(`济世：${target.name} 恢复 ${healed} 点${target.extra.huaxue ? "血海" : "生命"}，消耗全部 ${pool} 悬壶；溢出 ${overflow}，转化 ${shield} 护盾`);
+    const huaxue = !!target.extra.huaxue;
+    const cost = huaxue ? 2 : 1;
+    const cur = huaxue ? (target.resources["血海"] || 0) : target.hp;
+    const missing = Math.max(0, target.max_hp - cur);
+    const healWater = Math.min(pool, Math.trunc(missing * cost));
+    let healed = 0;
+    if (healWater > 0) {
+      if (huaxue) {
+        const before = target.resources["血海"] || 0;
+        target.resources["血海"] = Math.min(cap_of(target, "血海"), before + Math.trunc(healWater / cost));
+        healed = target.resources["血海"] - before;
+      } else {
+        const before = target.hp;
+        engine.heal_unit(target, healWater);
+        healed = target.hp - before;
+      }
+    }
+    let left = pool - healWater;
+    let shield = 0;
+    if (left > 0) {
+      const shieldCap = Math.trunc(target.max_hp * 0.50);
+      shield = Math.min(Math.trunc(left / cost), shieldCap);
+      if (shield > 0) {
+        target.shield += shield;
+        left -= shield * cost;
+      }
+    }
+    healer.resources["悬壶"] = left;
+    const parts = [`济世：${target.name} 恢复 ${healed} 点${huaxue ? "血海" : "生命"}`];
+    if (shield > 0) parts.push(`溢出转化 ${shield} 护盾`);
+    parts.push(`保留 ${left} 悬壶`);
+    engine.log_text(parts.join("，"));
   }
 
   function _water_fill(engine, healer) {
@@ -1836,7 +1934,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       } else if (g.type === "回灵蛊") {
         engine.add_buff(actor, "回灵蛊", "ling_pct", 0.06, 2);
       }
-      if (g.type !== "共生蛊") {
+      if (g.type !== "共生蛊" && g.applied !== engine.action_count) {
         g.turns -= 1;
         if (g.turns <= 0) {
           const i = actor.extra.gu.indexOf(g);
@@ -1850,14 +1948,11 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
   // ---- 阵师 ----
   const ARRAY_BASE = { mihun: 2, juling: 3, shaji: 2, huichun: 5, douzhuan: 1, sancai: 1 };
   const ARRAY_MAX = 8;               // 大阵硬上限（阵基不计入）；混沌分化按事件描述另取6座判定
-  const HUNDUN_NEED = 6;             // 混沌分化：同时在守6座大阵即触发
-  const ZHENJI_TURNS = 3;            // 阵基持续 3 回合，期间其余大阵不衰减
+  const HUNDUN_NEED = 4;             // 混沌分化：同时在守4座大阵即触发
 
-  // 阵法持续时间统一换算：基础 + 天地为阵基(+3)
+  // 阵法持续时间：基础值，天地为阵基不再延长
   function _array_turns(actor, key) {
-    let t = ARRAY_BASE[key] || 1;
-    if (actor.passive === "tiandi") t += 3;
-    return t;
+    return ARRAY_BASE[key] || 1;
   }
 
   function _array_skill(engine, actor, skill) {
@@ -1865,8 +1960,10 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     if (special.startsWith("array_")) {
       const key = special.slice(6);
       if (key === "zhenji") {
-        actor.extra.zhenji = ZHENJI_TURNS;
-        engine.log_text(`${actor.name} 立起阵基（${ZHENJI_TURNS} 回合）：阵基在守时大阵不衰减`);
+        const before = actor.extra.zhenji || 0;
+        actor.extra.zhenji = Math.min(12, before + 3);
+        actor.extra.zhenji_applied = engine.action_count;
+        engine.log_text(`${actor.name} 立起阵基（剩余 ${actor.extra.zhenji} 回合）：重复布置叠加，上限 12 回合`);
         return;
       }
       const arrays = actor.extra.arrays || (actor.extra.arrays = []);
@@ -1879,22 +1976,17 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       if (!isNew) {
         // 同阵重布：刷新为完整持续时间，而不是取 max 白白浪费一回合
         const arr = arrays.find((a) => a.key === key);
-        if (arr) arr.turns = t;
+        if (arr) { arr.turns = t; arr.applied = engine.action_count; }
         engine.refresh_arrays(actor);
       }
       engine.log_text(`${isNew ? "布下" : "重布"}${skill.name}：持续 ${t} 回合（阵中 ${arrays.length}/${ARRAY_MAX} 座）`);
       return;
     }
     if (special === "bamen") {
-      const arrays = actor.extra.arrays || [];
-      const arrayCount = arrays.length;
       const discCount = Math.max(0, Math.trunc(actor.resources["阵盘"] || 0));
-      if (!arrayCount && !discCount) { engine.log_text("八门齐开：阵中无阵、盘内无盘，八门虚设"); return; }
+      if (!discCount) { engine.log_text("八门齐开：盘内无阵盘，八门虚设"); return; }
       actor.resources["阵盘"] = 0;
-      actor.extra.arrays = [];
-      engine.refresh_arrays(actor);
-      // 基础倍率60% + (在场大阵 + 消耗阵盘) × 10%，总倍率上限500%
-      const mult = Math.min(5.0, 0.60 + 0.10 * (arrayCount + discCount));
+      const mult = Math.min(5.0, 0.60 + 0.10 * discCount);
       const enemies = engine.enemies_alive();
       if (enemies.length) {
         const coeff = engine.coeff_override(actor) || undefined;
@@ -1903,7 +1995,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
           engine.deal_damage(e, r[0], actor, "调和");
         }
       }
-      engine.log_text(`八门齐开：耗尽${discCount}枚阵盘、撤去${arrayCount}座大阵，总倍率${Math.trunc(mult * 100)}%，对全体敌人各造成调和法伤`);
+      engine.log_text(`八门齐开：耗尽${discCount}枚阵盘（大阵保留），总倍率${Math.trunc(mult * 100)}%，对全体敌人各造成调和法伤`);
     }
   }
 
@@ -1911,13 +2003,18 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
   function _array_tick(engine, actor) {
     const arrays = actor.extra.arrays || [];
     if ((actor.extra.zhenji || 0) > 0) {
-      actor.extra.zhenji -= 1;
-      if (actor.extra.zhenji <= 0) {
-        delete actor.extra.zhenji;
-        engine.log_text("阵基消散，大阵恢复衰减");
+      // 施放当回合不扣时长
+      if (actor.extra.zhenji_applied !== engine.action_count) {
+        actor.extra.zhenji -= 1;
+        if (actor.extra.zhenji <= 0) {
+          delete actor.extra.zhenji;
+          delete actor.extra.zhenji_applied;
+          engine.log_text("阵基消散，大阵恢复衰减");
+        }
       }
     } else {
       for (const arr of arrays.slice()) {
+        if (arr.applied === engine.action_count) continue;
         arr.turns -= 1;
         if (arr.turns <= 0) {
           const i = arrays.indexOf(arr);
@@ -1933,7 +2030,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       for (const m of members) {
         const lost = m.max_hp - m.hp;
         if (lost <= 0) continue;
-        const amt = Math.trunc(lost * 0.25);
+        const amt = Math.trunc(lost * 0.50);
         engine.heal_unit(m, amt);
         total += amt;
       }
@@ -1970,6 +2067,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     for (const e of engine.enemies) {
       if (!e.alive || !e.extra || !e.extra.plots || !e.extra.plots.length) continue;
       for (const p of e.extra.plots.slice()) {
+        if (p.applied === engine.action_count) continue;
         p.turns -= 1;
         if (p.turns <= 0) _plot_expire(engine, e, p.key);
       }
@@ -2036,8 +2134,8 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         if (!t.extra.plots) t.extra.plots = [];
         // 同种谋划不叠加，刷新为最长持续时间
         const old = t.extra.plots.find((x) => x.key === key && x.owner === actor.id);
-        if (old) old.turns = Math.max(old.turns, turns);
-        else t.extra.plots.push({ key, turns, owner: actor.id });
+        if (old) { old.turns = Math.max(old.turns, turns); old.applied = engine.action_count; }
+        else t.extra.plots.push({ key, turns, owner: actor.id, applied: engine.action_count });
         if (!t.buffs.some((b) => b.name === PLOT_NAME[key])) engine.add_buff(t, PLOT_NAME[key], "plot", 0, turns);
         engine.sync_plots(t);
         applied++;
@@ -2105,7 +2203,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
 
   function enemy_scope_text(sk) {
     const scope = sk.scope || "single";
-    const name = scope === "all" ? "全体" : scope === "group" ? `群体${(sk.n || 0) * 2 + 1}` : "单体";
+    const name = scope === "all" ? "全体" : scope === "group" ? `群体${sk.n || 0}` : scope === "splash" ? `溅射${sk.n || 0}` : "单体";
     return `${name} · 系数 ${pct_text(sk.rate)}`;
   }
 
@@ -2141,6 +2239,8 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       this.seq = 1;
       this.action_count = 0;
       this.log = [];
+      this.hit_seq = 0;
+      this.hit_log = [];
       this.pending = null;
       this.over = false;
       this.victory = false;
@@ -2240,18 +2340,26 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         }
       }
 
-      if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "空城计") && !(target.shield > 0)) {
-        amount = Math.max(1, Math.trunc(amount * 0.75));
-      }
-
+      // 三才阵：先汇总原始伤害均摊，再逐人计算减伤、护盾
       if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "三才阵")) {
         const members = this.players_alive();
         if (members.length > 1) {
-          const share = Math.floor(amount / members.length);
+          const tr = damage.total_reduce(target);
+          const tv = damage.effect_mult(target.vulnerable);
+          const raw = amount / Math.max(1e-6, 1 - tr) / Math.max(1e-6, tv);
+          const share = raw / members.length;
           let total = 0;
-          for (const m of members) total += this.deal_damage(m, share, source, element, true);
+          for (const m of members) {
+            let amt = Math.ceil(share * (1 - damage.total_reduce(m)) * damage.effect_mult(m.vulnerable));
+            if (m.buffs.some((b) => b.name === "空城计·减伤") && !(m.shield > 0)) amt = Math.max(1, Math.trunc(amt * 0.75));
+            total += this.deal_damage(m, amt, source, element, true);
+          }
           return total;
         }
+      }
+
+      if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "空城计·减伤") && !(target.shield > 0)) {
+        amount = Math.max(1, Math.trunc(amount * 0.75));
       }
 
       target.extra.hit_since_turn = true;
@@ -2294,6 +2402,10 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       }
 
       professions.after_damage(this, source, target, amount, hp_loss);
+
+      this.hit_seq += 1;
+      this.hit_log.push({ id: this.hit_seq, targetId: target.id, amount: amount, element: element || "" });
+      if (this.hit_log.length > 40) this.hit_log.splice(0, this.hit_log.length - 40);
 
       if (!target.alive) this._on_death(target, source);
 
@@ -2482,7 +2594,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
           if (!inserted) actor.next_time = this.time + turn_gap(1.0, damage.effective_speed(actor));
           continue;
         }
-        if (actor.side === "player") { this._plot_marked = true; professions.on_turn_start(this, actor); this.pending = this.make_pending(actor); return; }
+        if (actor.side === "player") { this._plot_marked = true; this.pending = this.make_pending(actor); return; }
         this.enemy_act(actor, inserted);
       }
       this.pending = null;
@@ -2522,6 +2634,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         if (skill.special && skill.special.startsWith("attach_")) entry.actionLabel = "设蛊";
         const costLabel = this.cost_label(actor, skill);
         if (costLabel) entry.costLabel = costLabel;
+        entry.specialReady = this.special_ready(actor, skill);
         if (usable) {
           const has_damage = (skill.phys_rate + skill.magic_rate > 0) || damage_specials.includes(skill.special);
           if (has_damage && !["ally", "ally_group", "ally_all", "self"].includes(skill.scope)) {
@@ -2592,7 +2705,8 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     coeff_override(actor) {
       for (const p of this.players) {
         if (p.profession === "阵师" && p.passive === "hundun") {
-          if ((p.extra.arrays || []).length >= 6) return 1.50;
+          const arrs = (p.extra.arrays || []).length + ((p.extra.zhenji || 0) > 0 ? 1 : 0);
+          if (arrs >= 4) return 1.50;
         }
       }
       return null;
@@ -2626,6 +2740,37 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       }
       if (sp === "xueyuan") return { "血海": Math.trunc((actor.resources["血海"] || 0) * 0.8) };
       return {};
+    }
+
+    // 该技能在当前状态下是否会触发职业特殊机制（技能坞下划线提示）
+    special_ready(actor, skill) {
+      if (actor.side !== "player") return false;
+      const res = actor.resources;
+      const sp = skill.special;
+      const qi = Math.trunc(res["剑气"] || 0);
+      if (actor.extra.xushi) return true;
+      if (actor.profession === "剑仙") {
+        const spendsQi = ["yujian", "feixian", "xuanyin", "jianzhen", "tianjian", "jiankaitianmen"].includes(sp);
+        if (spendsQi && qi * 2 >= professions.cap_of(actor, "剑气")) return true;
+        if (sp === "feixian" || sp === "xuanyin") return qi >= 100;
+        if (sp === "tianjian") return qi > 400;
+        if (sp === "jianzhen" || sp === "jiankaitianmen") return qi >= 1;
+      }
+      if (actor.profession === "武夫") {
+        if (skill.id === "wu_die") return !!actor.extra.prev_spent_quangan;
+        if (skill.cost && skill.cost["拳罡"]) return (actor.extra.quanyi_stacks || 0) < 3;
+      }
+      if (actor.profession === "刀客" && skill.cost && skill.cost["刀芒"]) {
+        if (actor.buffs.some((b) => b.name === "藏刀")) return true;
+        if ((actor.extra.modao_stacks || 0) > 0) return true;
+      }
+      if (actor.profession === "天师" && skill.cost && skill.cost["符箓"]) {
+        if (actor.passive === "wulei") return true;
+        if ((actor.extra.fuzhen_stacks || 0) === 4) return true;
+      }
+      if (sp === "bamen") return (res["阵盘"] || 0) > 0;
+      if (sp === "buju") return this.enemies.some((e) => e.alive && e.intent && e.intent.action === "attack");
+      return false;
     }
 
     // 剑仙等按下当前资源实时变化的消耗/获得文案（技能坞用）
@@ -2725,17 +2870,11 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     _finish_player_turn(actor, skill) {
       if (actor.alive) {
         let time_cost = skill.time_cost || Math.max(0.7, Math.min(2.0, skill.phys_rate + skill.magic_rate));
-        // 蓄势等 time_down 只作用于此后施放的技能：先结算并消耗，再跑回合末递减
-        for (const b of actor.buffs.slice()) {
-          if (b.kind === "time_down" && b.applied < this.action_count) {
-            time_cost -= b.value;
-            const i = actor.buffs.indexOf(b);
-            if (i >= 0) actor.buffs.splice(i, 1);
-          }
-        }
         this.end_turn(actor);
+        const spd = damage.effective_speed(actor) * (actor.extra.xushi_spd ? 0.75 : 1);
+        delete actor.extra.xushi_spd;
         time_cost = Math.max(0.3, time_cost);
-        actor.next_time = this.time + turn_gap(time_cost, damage.effective_speed(actor));
+        actor.next_time = this.time + turn_gap(time_cost, spd);
       }
       this.seq += 1;
       this.advance();
@@ -2814,7 +2953,13 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       if ((skill.special === "feixian" || skill.special === "xuanyin") && !spent["剑气"]) {
         p_rate = skill.phys_rate; m_rate = 0.0;
       }
-      const amp = this.amp_for(actor, skill, spent);
+      let amp = this.amp_for(actor, skill, spent);
+      if (actor.extra.xushi) {
+        amp += 0.30;
+        delete actor.extra.xushi;
+        actor.extra.xushi_spd = true;
+        this.log_text(`${actor.name} 蓄势：本次行动伤害 +30%，速度 −25%`);
+      }
       const coeff = this.coeff_override(actor);
       let total = 0;
       const special = skill.special;
@@ -2903,8 +3048,8 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       }
 
       if (skill.special === "xushi") {
-        this.add_buff(actor, "蓄势", "time_down", 0.20, 1);
-        this.log_text(`${actor.name} 蓄势待发：下一次技能时间系数 −0.2`);
+        actor.extra.xushi = true;
+        this.log_text(`${actor.name} 蓄势待发：下一次行动伤害 +30%、速度 −25%`);
       }
 
       professions.on_skill(this, actor, skill, targets.map((x) => x[0]), spent, total);
@@ -2976,6 +3121,23 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         this.deal_damage(t, amount, actor, element);
       }
       if (tag) this.log_text(`${tag}：对 ${main.name} 及其周围造成伤害`);
+    }
+
+    // 五雷正法：一道天雷命中主目标与相邻目标，按目标记录伤害与克制
+    thunder_strike(actor, main) {
+      const hits = [];
+      for (const [t, decay] of this.splash_targets(main, 1)) {
+        const [amount, info] = damage.damage_of(actor, t, 0.0, 0.25 * decay, "阳", 0, this.coeff_override(actor));
+        this.deal_damage(t, amount, actor, "阳");
+        hits.push({ name: t.name, amount, coeff: info.coeff, element: t.element });
+      }
+      if (!hits.length) return;
+      const names = hits.map((h) => h.name).join("、");
+      const same = hits.every((h) => h.amount === hits[0].amount);
+      const nums = same ? String(hits[0].amount) : hits.map((h) => h.amount).join("／");
+      const c = hits.find((h) => h.coeff !== 1);
+      const coeffText = c ? `（阳克${c.element} ×${c.coeff}）` : "";
+      this.log_text(`五雷正法：天雷劈下对 ${names} 造成了 ${nums} 点伤害${coeffText}`);
     }
 
     // ---- 敌人行动 ----
@@ -3126,8 +3288,9 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       boss.extra.puppet_seq = seq;
       const CN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
       const base = this.enemies.filter((e) => e.extra.puppet).length;
-      const hp = Math.ceil(boss.max_hp * (stage === 2 ? 0.025 : 0.01));
+      const hp = Math.ceil(boss.max_hp * (stage === 2 ? 0.025 : 0.01) * 1.75);
       const atk = Math.ceil(boss.qi * 0.8);
+      const made = [];
       for (let i = 0; i < count; i++) {
         const suffix = CN[base + i] || String(base + i + 1);
         const p = makeActor({
@@ -3140,11 +3303,23 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
           },
         });
         p.next_time = this.time + 400;
-        this.enemies.push(p); this.actors.push(p);
+        made.push(p);
         enemy_mod.decide_puppet(this, p);
       }
+      // 傀儡均分在劫主上下两侧，保持头目被护在中间
+      const list = this.enemies.slice();
+      const bi = list.indexOf(boss);
+      const half = Math.ceil(made.length / 2);
+      const left = made.slice(0, half);
+      const right = made.slice(half);
+      const arranged = bi >= 0
+        ? [...list.slice(0, bi), ...left, boss, ...right, ...list.slice(bi + 1)]
+        : [...list, ...made];
+      const players = this.actors.filter((a) => a.side === "player");
+      this.enemies = arranged;
+      this.actors = [...players, ...arranged];
       this._sync_puppets();
-      this.log_text(`${boss.name} 召唤 ${count} 只傀儡`);
+      this.log_text(`${boss.name} 召唤 ${count} 只傀儡（分列两侧）`);
     }
 
     // ---- 辅助同步 ----
@@ -3160,7 +3335,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         }
       }
       host.extra.gu.push({
-        type: gtype, turns: 5,
+        type: gtype, turns: 5, applied: this.action_count,
         ling: damage.effective_stat(owner, "ling"),
         qi: damage.effective_stat(owner, "qi"),
       });
@@ -3201,7 +3376,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
       if (!owner.extra.arrays) owner.extra.arrays = [];
       const old = owner.extra.arrays.find((a) => a.key === key);
       if (old) { this.refresh_arrays(owner); return false; }
-      owner.extra.arrays.push({ key, name, turns });
+      owner.extra.arrays.push({ key, name, turns, applied: this.action_count });
       this.refresh_arrays(owner);
       this.log_text(`${owner.name} 布置 ${name}（${turns} 回合）`);
       return true;
@@ -3217,12 +3392,13 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         const key = arr.key;
         if (key === "mihun") {
           for (const e of this.enemies_alive()) e.buffs.push({ name: "迷魂阵", kind: "speed", value: -0.10, turns: -1, applied: this.action_count, tag: "array" });
+          for (const p of this.players_alive()) p.buffs.push({ name: "迷魂阵", kind: "speed", value: 0.10, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "juling") {
           for (const p of this.players_alive()) p.buffs.push({ name: "聚灵阵", kind: "ling_pct", value: 0.25, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "shaji") {
           for (const p of this.players_alive()) p.buffs.push({ name: "杀机阵", kind: "damage_out", value: 0.10, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "huichun") {
-          for (const p of this.players_alive()) p.buffs.push({ name: "回春阵", kind: "heal_lost", value: 0.25, turns: -1, applied: this.action_count, tag: "array" });
+          for (const p of this.players_alive()) p.buffs.push({ name: "回春阵", kind: "heal_lost", value: 0.50, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "douzhuan") {
           for (const p of this.players_alive()) p.buffs.push({ name: "斗转星移阵", kind: "lifesteal", value: 0.20, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "sancai") {
@@ -3266,7 +3442,12 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         damageReduce: round3(damage.total_reduce(a)),
         vulnerable: a.vulnerable.map((e) => e.to_dict()),
         amplify: a.amplify.map((e) => e.to_dict()),
-        buffs: a.buffs.map((b) => ({ name: b.name, kind: b.kind, value: b.value, turns: b.turns })),
+        buffs: (() => {
+          const list = a.buffs.map((b) => ({ name: b.name, kind: b.kind, value: b.value, turns: b.turns }));
+          const w = a.extra && a.extra.yaowu;
+          if (w && w.stacks > 0) list.push({ name: "药雾", kind: "yaowu", value: w.stacks, turns: w.turns });
+          return list;
+        })(),
         resources: Object.assign({}, a.resources),
         res: this.res_view(a),
         detail: this.detail_view(a),
@@ -3300,6 +3481,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
         actors: this.actors.filter((a) => a.alive).map((a) => this.actor_dict(a)),
         pending: this.pending,
         log: this.log.slice(-60),
+        hits: this.hit_log.slice(-30),
         over: this.over, victory: this.victory,
         zhen: this.zhen_state(),
         guPanel: this.gu_panel(),
@@ -3532,7 +3714,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
 
     _monster_info(m, wave, difficulty, personality) {
       const hp = Math.ceil(m.hp * (1 + 0.065 * (wave - 1)) * difficulty);
-      const atk = Math.ceil(m.atk * (1 + 0.055 * (wave - 1)) * Math.min(1 + (difficulty - 1) * 0.5, 1.35));
+      const atk = Math.ceil(m.atk * (1 + 0.08 * (wave - 1)) * Math.min(1 + (difficulty - 1) * 0.5, 1.35));
       const spd = Math.ceil(m.speed * (1 + 0.010 * (wave - 1)));
       return {
         key: m.key, name: m.name, element: m.element, hp, atk, speed: spd,
@@ -3597,11 +3779,11 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
     }
 
     _final_plan() {
-      const hp = Math.ceil(30000 * Math.pow(1.15, 4));
-      const atk = Math.ceil(700 * Math.pow(1.15, 4));
+      const hp = Math.ceil(15000 * Math.pow(1.15, 4));
+      const atk = Math.ceil(1050 * Math.pow(1.15, 4));
       const boss = {
         key: "final", name: "劫主", element: "阴",
-        hp, atk, speed: 66, personality: "狡诈",
+        hp, atk, speed: 99, personality: "狡诈",
         template: "最终", role: "最终头目", boss: true, final: true,
       };
       return {
@@ -4128,6 +4310,8 @@ const S = {
   selection: null,
   snapshotSeed: null,
   snapshotTeam: null,
+  lastHitId: null,
+  dockCollapsed: false,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -4396,6 +4580,7 @@ async function startBattle() {
   S.battle = res.state;
   S.run = res.run;
   S.selection = null;
+  S.lastHitId = null;
   go("battle");
   renderBattle();
 }
@@ -4444,9 +4629,23 @@ function resBarHtml(a) {
 /* 汇总敌人意图，给出每名队员的预计承伤与来源 */
 function incomingMap(actors) {
   const players = actors.filter((a) => a.side === "player" && a.alive !== false);
+  const sancai = players.some((p) => (p.buffs || []).some((b) => b.name === "三才阵"));
   const map = {};
+  const add = (t, amount, name) => {
+    const rec = map[t.id] || (map[t.id] = { total: 0, from: [] });
+    const net = Math.max(0, Math.ceil(amount * (1 - (t.damageReduce || 0))) - (t.shield || 0));
+    rec.total += net;
+    if (rec.from.indexOf(name) < 0) rec.from.push(name);
+  };
   for (const e of actors) {
     if (e.side !== "enemy" || e.alive === false || !e.intent || e.intent.action !== "attack") continue;
+    const raw = Math.trunc(e.intent.damage || 0);
+    if (sancai) {
+      // 三才阵：先汇总再均摊，标注来源
+      const share = raw / Math.max(1, players.length);
+      for (const p of players) add(p, share, `${e.name}(三才阵)`);
+      continue;
+    }
     const scope = e.intent.scope || "single";
     let targets;
     if (scope === "all") {
@@ -4463,13 +4662,7 @@ function incomingMap(actors) {
       const second = e.intent.secondTargetId ? players.find((p) => p.id === e.intent.secondTargetId) : null;
       if (second && targets.indexOf(second) < 0) targets.push(second);
     }
-    for (const t of targets) {
-      const rec = map[t.id] || (map[t.id] = { total: 0, from: [] });
-      const raw = Math.trunc(e.intent.damage || 0);
-      const net = Math.max(0, Math.ceil(raw * (1 - (t.damageReduce || 0))) - (t.shield || 0));
-      rec.total += net;
-      if (rec.from.indexOf(e.name) < 0) rec.from.push(e.name);
-    }
+    for (const t of targets) add(t, raw, e.name);
   }
   return map;
 }
@@ -4491,7 +4684,7 @@ function buffChips(a) {
       hit.turns = Math.max(hit.turns, Number(b.turns));
       return;
     }
-    const stacks = b.kind === "fuzhen" ? Math.max(1, Number(b.value || 1)) : 1;
+    const stacks = b.kind === "fuzhen" || b.kind === "yaowu" ? Math.max(1, Number(b.value || 1)) : 1;
     specials.push({ name: b.name, kind: b.kind, stacks, turns: Number(b.turns) });
   });
   let vul = 0;
@@ -4540,9 +4733,10 @@ function showUnitDetail(a) {
   $("#modal").classList.remove("hidden");
 }
 
-function unitNode(a, acting, selectableSide, incoming) {
+function unitNode(a, acting, selectableSide, incoming, picked, inRange) {
   const isPlayer = a.side === "player";
-  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : "") + (a.alive === false ? " dead" : ""));
+  const node = el("div", "unit" + (acting ? " acting" : "") + (selectableSide ? " targetable" : "") + (picked ? " picked" : "") + (inRange && !picked ? " in-range" : "") + (a.alive === false ? " dead" : ""));
+  node.dataset.id = a.id;
   const cls = a.element ? `el ${esc(a.element)}` : "";
   const shieldPct = a.maxHp > 0 ? Math.min(100, (a.shield || 0) / a.maxHp * 100) : 0;
   const chips = buffChips(a);
@@ -4583,7 +4777,8 @@ function zhenPanelHtml(zhen) {
   const idle = inactive.length
     ? `<div class="zh-grid">${inactive.map((x) => `<span class="zh-chip off">${esc(x.name)}</span>`).join("")}</div>`
     : "";
-  const hd = zhen.hundun ? `<span class="zh-chip hundun">混沌 ${arrays.length}/6</span>` : "";
+  const arrn = arrays.length + ((zhen.zhenji || 0) > 0 ? 1 : 0);
+  const hd = zhen.hundun ? `<span class="zh-chip hundun">混沌 ${arrn}/4</span>` : "";
   return `<div class="zhen-panel side-panel">
     <div class="sp-head"><span class="sp-title">阵盘</span><span><b>${zhen.res}</b> <span class="muted">/ ${zhen.cap}</span> ${hd}</span></div>
     ${zj}${activeRows}${idle}
@@ -4620,11 +4815,17 @@ function renderBattle() {
   const hint = $("#battle-hint");
   const selSk = sel && pending ? pending.skills.find((s) => s.id === sel.skillId) : null;
   hint.className = "hint" + (selSk ? " acting" : pending ? " acting" : " enemy-turn");
-  hint.innerHTML = selSk
-    ? `<span class="dot"></span>选择目标 · 「${esc(selSk.name)}」<span class="muted">（再点技能可取消）</span>`
-    : pending
-      ? `<span class="dot"></span>${esc((actors.find((a) => a.id === actorId) || {}).name || "")} 的行动 · 择术而施`
-      : `<span class="dot"></span>敌方行动中…`;
+  let hintHtml;
+  if (selSk) {
+    if (sel.needsTarget && !sel.targetId) hintHtml = `<span class="dot"></span>选择目标 · 「${esc(selSk.name)}」<span class="muted">（点击单位）</span>`;
+    else if (sel.needsTarget) hintHtml = `<span class="dot"></span>已选目标 · 再次点击目标或技能确认释放`;
+    else hintHtml = `<span class="dot"></span>再次点击技能确认释放 · 「${esc(selSk.name)}」`;
+  } else if (pending) {
+    hintHtml = `<span class="dot"></span>${esc((actors.find((a) => a.id === actorId) || {}).name || "")} 的行动 · 择术而施`;
+  } else {
+    hintHtml = `<span class="dot"></span>敌方行动中…`;
+  }
+  hint.innerHTML = hintHtml;
 
   const party = $("#party");
   const foes = $("#foes");
@@ -4633,21 +4834,34 @@ function renderBattle() {
   const cnt = (list) => { const alive = list.filter((a) => a.alive !== false).length; return `${alive}/${list.length}`; };
   party.innerHTML = `<div class="side-title"><span>我方 · 道途同修</span><span class="cnt">${cnt(P)} 存续</span></div>`;
   foes.innerHTML = `<div class="side-title"><span>敌方 · ${st.wave ? "第" + st.wave + "波" : ""}${esc(st.waveLabel || "")}</span><span class="cnt">${cnt(E)} 尚存</span></div>`;
-  const order = (list) => list.slice().sort((a, b) => (a.alive === false ? 1 : 0) - (b.alive === false ? 1 : 0) || (b.hp / b.maxHp) - (a.hp / a.maxHp));
-  order(P).forEach((a) => {
-    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "player"), inc[a.id]);
-    if (sel && sel.side === "player") node.onclick = () => submitAction(a.id);
+  const rangeSet = new Set();
+  if (sel && sel.targetId && pending) {
+    const sk = pending.skills.find((s) => s.id === sel.skillId);
+    if (sk) for (const id of rangeIds(sel, sk, sel.side === "enemy" ? E : P)) rangeSet.add(id);
+  }
+  P.forEach((a) => {
+    const picked = !!(sel && sel.targetId === a.id);
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.needsTarget && sel.side === "player"), inc[a.id], picked, rangeSet.has(a.id));
+    if (sel && sel.needsTarget && sel.side === "player") node.onclick = () => pickTarget(a.id);
     party.appendChild(node);
   });
-  order(E).forEach((a) => {
-    const node = unitNode(a, a.id === actorId, !!(sel && sel.side === "enemy"), null);
-    if (sel && sel.side === "enemy") node.onclick = () => submitAction(a.id);
+  E.forEach((a) => {
+    const picked = !!(sel && sel.targetId === a.id);
+    const node = unitNode(a, a.id === actorId, !!(sel && sel.needsTarget && sel.side === "enemy"), null, picked, rangeSet.has(a.id));
+    if (sel && sel.needsTarget && sel.side === "enemy") node.onclick = () => pickTarget(a.id);
     foes.appendChild(node);
   });
+  if (sel && rangeSet.size > 1) drawRangeBox(sel.side === "enemy" ? foes : party, rangeSet);
+  playHits(st.hits, actors);
   party.insertAdjacentHTML("beforeend", zhenPanelHtml(st.zhen) + loadoutPanelHtml(st.guPanel, "蛊虫") + loadoutPanelHtml(st.plotPanel, "陷阱"));
 
   const box = $("#battle-actions");
   box.innerHTML = "";
+  box.classList.toggle("collapsed", !!S.dockCollapsed);
+  box.insertAdjacentHTML("afterbegin",
+    `<button class="dock-toggle" id="dock-toggle" type="button">${S.dockCollapsed ? "展开技能坞 ▴" : "收起技能坞 ▾"}</button>`);
+  $("#dock-toggle").onclick = () => { S.dockCollapsed = !S.dockCollapsed; renderBattle(); };
+  document.body.classList.toggle("dock-collapsed", !!S.dockCollapsed);
   if (!pending) {
     box.innerHTML = `<div class="dock-wait">敌方运筹中…</div>`;
   } else {
@@ -4670,8 +4884,7 @@ function renderBattle() {
     pending.skills.forEach((s) => {
       const btn = el("button", "skill-btn elem-" + esc(s.element) + (sel && sel.skillId === s.id ? " on" : ""));
       let desc = esc(s.desc || "");
-      if (s.special === "bamen") { const bc = s.discCount || 0, ac = s.arrayCount || 0; desc = `耗 ${bc} 阵盘 + ${ac} 座阵，倍率 ${Math.min(500, Math.trunc(60 + 10 * (bc + ac)))}% 调和法伤`; }
-      if (s.special === "buzhen") desc = "立刻 +4 阵盘，聚灵阵在守时 +2（回合自生不受影响）";
+      if (s.special === "bamen") { const bc = s.discCount || 0; desc = `耗 ${bc} 阵盘（不撤大阵），倍率 ${Math.min(500, Math.trunc(60 + 10 * bc))}% 调和法伤`; }
       const sup = [];
       if (s.previewHeal) sup.push(`<span class="heal-n">治疗 ${s.previewHeal}</span>`);
       if (s.previewShield) sup.push(`<span class="shield-n">护盾 ${s.previewShield}</span>`);
@@ -4687,7 +4900,7 @@ function renderBattle() {
         ? `耗 ${Object.entries(s.cost).map(([k, v]) => `${esc(k)}${v}`).join(" ")}`
         : (label || (hasGain ? `得 ${Object.entries(s.gain).map(([k, v]) => `${esc(k)}${v}`).join(" ")}` : (s.actionLabel || "无消耗")));
       btn.innerHTML = `
-        <div class="row1"><span class="nm">${esc(s.name)}</span><span class="cost${gainish ? " gain" : ""}">${costTxt}</span></div>
+        <div class="row1"><span class="nm${s.specialReady ? " special" : ""}">${esc(s.name)}</span><span class="cost${gainish ? " gain" : ""}">${costTxt}</span></div>
         <div class="row2">${dmg}<span class="meta">${s.usable ? `${scopeLabel(s.scope, s.scopeN)} · ${s.timeCost}时` : esc(s.reason || "不可用")}</span></div>`;
       btn.disabled = !s.usable;
       btn.onclick = () => pickSkill(s);
@@ -4708,21 +4921,95 @@ function renderBattle() {
 function scopeLabel(sc, n = 0) {
   if (sc === "single") return "单体";
   if (sc === "splash") return `溅射${Number(n) || 0}`;
-  if (sc === "group") return `群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  if (sc === "group") return `群体${Number(n) || 0}`;
   if (sc === "all") return "全体";
-  if (sc === "ally_group") return `友方群体${Number(n) > 0 ? Number(n) * 2 + 1 : ""}`;
+  if (sc === "ally_group") return `友方群体${Number(n) || 0}`;
   return ({ self: "自身", ally: "单体友方", ally_all: "我方全体", enemy: "单体敌方", enemy_all: "敌方全体", enemy_group: "敌方群体" })[sc] || sc;
 }
 
 function pickSkill(skill) {
   const pending = S.battle.pending;
   if (!pending) return;
-  if (S.selection && S.selection.skillId === skill.id) { S.selection = null; renderBattle(); return; }
-  if (["self", "ally_all", "ally_group"].includes(skill.scope)) {
-    submitAction(pending.actorId, skill.id);
+  const sel = S.selection;
+  if (sel && sel.skillId === skill.id) {
+    // 重复点击同一技能 = 确认释放（不再作为取消）
+    if (sel.needsTarget && !sel.targetId) { toast("请先选择目标"); return; }
+    submitAction(sel.needsTarget ? sel.targetId : pending.actorId, skill.id);
     return;
   }
-  S.selection = { skillId: skill.id, side: skill.scope === "ally" ? "player" : "enemy" };
+  const needsTarget = ["single", "splash", "group", "ally", "ally_group"].includes(skill.scope);
+  const side = !needsTarget ? null : (skill.scope.startsWith("ally") ? "player" : "enemy");
+  S.selection = { skillId: skill.id, side, targetId: null, needsTarget };
+  renderBattle();
+}
+
+/* 范围目标：群体按半径、溅射按距离 */
+function rangeIds(sel, skill, list) {
+  if (!sel || !sel.targetId) return [];
+  const idx = list.findIndex((a) => a.id === sel.targetId);
+  if (idx < 0) return [sel.targetId];
+  const n = Number(skill.scopeN || 0);
+  if (skill.scope === "group" || skill.scope === "ally_group") {
+    return list.slice(Math.max(0, idx - n), idx + n + 1).map((a) => a.id);
+  }
+  if (skill.scope === "splash") {
+    return list.filter((a, i) => Math.abs(i - idx) <= n).map((a) => a.id);
+  }
+  return [sel.targetId];
+}
+
+function drawRangeBox(host, ids) {
+  const nodes = Array.from(host.querySelectorAll(".unit")).filter((n) => ids.has(n.dataset.id));
+  if (nodes.length < 2) return;
+  let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const n of nodes) {
+    top = Math.min(top, n.offsetTop);
+    left = Math.min(left, n.offsetLeft);
+    right = Math.max(right, n.offsetLeft + n.offsetWidth);
+    bottom = Math.max(bottom, n.offsetTop + n.offsetHeight);
+  }
+  const box = el("div", "range-box");
+  box.style.top = `${top - 5}px`;
+  box.style.left = `${left - 5}px`;
+  box.style.width = `${right - left + 10}px`;
+  box.style.height = `${bottom - top + 10}px`;
+  host.appendChild(box);
+}
+
+/* 受伤动画：友方闪红，敌方按属性闪金/蓝/棕；伤害数字 1 秒淡出 */
+const HIT_CLASS = { "阳": "hit-yang", "阴": "hit-yin", "调和": "hit-harmony" };
+const DMG_CLASS = { "阳": "dmg-yang", "阴": "dmg-yin", "调和": "dmg-harmony" };
+function playHits(hits, actors) {
+  if (!hits || !hits.length) return;
+  const maxId = hits[hits.length - 1].id;
+  if (S.lastHitId == null) { S.lastHitId = maxId; return; }
+  const fresh = hits.filter((h) => h.id > S.lastHitId);
+  S.lastHitId = maxId;
+  if (!fresh.length) return;
+  const units = Array.from(document.querySelectorAll("#party .unit, #foes .unit"));
+  for (const h of fresh) {
+    const a = (actors || []).find((x) => x.id === h.targetId);
+    if (!a) continue;
+    const unit = units.find((n) => n.dataset.id === h.targetId);
+    if (!unit) continue;
+    const isPlayer = a.side === "player";
+    const cls = isPlayer ? "hit-friend" : (HIT_CLASS[h.element] || "hit-harmony");
+    unit.classList.add(cls);
+    const num = el("span", "dmg-float " + (isPlayer ? "dmg-red" : (DMG_CLASS[h.element] || "dmg-harmony")), `-${h.amount}`);
+    unit.appendChild(num);
+    setTimeout(() => { num.remove(); unit.classList.remove(cls); }, 1000);
+  }
+}
+
+/* 点击单位：先选中，再次点击同一单位才释放 */
+function pickTarget(id) {
+  const sel = S.selection;
+  if (!sel || !sel.needsTarget) return;
+  if (sel.targetId === id) {
+    submitAction(id, sel.skillId);
+    return;
+  }
+  sel.targetId = id;
   renderBattle();
 }
 
@@ -4827,6 +5114,7 @@ async function restartBattle() {
   S.battle = res.state;
   S.run = res.run;
   S.selection = null;
+  S.lastHitId = null;
   go("battle");
   renderBattle();
 }
@@ -5048,6 +5336,7 @@ async function buildUiPreviewData() {
   const started = await api(`/api/run/${S.runId}/battle/start`, "POST", {});
   S.battle = started.state;
   S.run = started.run;
+  S.lastHitId = null;
   // 预览用示例数据：路线、拍卖会与终章
   S.run.route = [
     { label: "稳妥", difficulty: 1, reward: 120, enemies: [{ name: "山魈", element: "阴" }, { name: "石傀", element: "土" }] },

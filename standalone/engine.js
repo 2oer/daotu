@@ -35,7 +35,7 @@
 
   function enemy_scope_text(sk) {
     const scope = sk.scope || "single";
-    const name = scope === "all" ? "全体" : scope === "group" ? `群体${(sk.n || 0) * 2 + 1}` : "单体";
+    const name = scope === "all" ? "全体" : scope === "group" ? `群体${sk.n || 0}` : scope === "splash" ? `溅射${sk.n || 0}` : "单体";
     return `${name} · 系数 ${pct_text(sk.rate)}`;
   }
 
@@ -71,6 +71,8 @@
       this.seq = 1;
       this.action_count = 0;
       this.log = [];
+      this.hit_seq = 0;
+      this.hit_log = [];
       this.pending = null;
       this.over = false;
       this.victory = false;
@@ -170,18 +172,26 @@
         }
       }
 
-      if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "空城计") && !(target.shield > 0)) {
-        amount = Math.max(1, Math.trunc(amount * 0.75));
-      }
-
+      // 三才阵：先汇总原始伤害均摊，再逐人计算减伤、护盾
       if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "三才阵")) {
         const members = this.players_alive();
         if (members.length > 1) {
-          const share = Math.floor(amount / members.length);
+          const tr = damage.total_reduce(target);
+          const tv = damage.effect_mult(target.vulnerable);
+          const raw = amount / Math.max(1e-6, 1 - tr) / Math.max(1e-6, tv);
+          const share = raw / members.length;
           let total = 0;
-          for (const m of members) total += this.deal_damage(m, share, source, element, true);
+          for (const m of members) {
+            let amt = Math.ceil(share * (1 - damage.total_reduce(m)) * damage.effect_mult(m.vulnerable));
+            if (m.buffs.some((b) => b.name === "空城计·减伤") && !(m.shield > 0)) amt = Math.max(1, Math.trunc(amt * 0.75));
+            total += this.deal_damage(m, amt, source, element, true);
+          }
           return total;
         }
+      }
+
+      if (!_shared && target.side === "player" && target.buffs.some((b) => b.name === "空城计·减伤") && !(target.shield > 0)) {
+        amount = Math.max(1, Math.trunc(amount * 0.75));
       }
 
       target.extra.hit_since_turn = true;
@@ -224,6 +234,10 @@
       }
 
       professions.after_damage(this, source, target, amount, hp_loss);
+
+      this.hit_seq += 1;
+      this.hit_log.push({ id: this.hit_seq, targetId: target.id, amount: amount, element: element || "" });
+      if (this.hit_log.length > 40) this.hit_log.splice(0, this.hit_log.length - 40);
 
       if (!target.alive) this._on_death(target, source);
 
@@ -412,7 +426,7 @@
           if (!inserted) actor.next_time = this.time + turn_gap(1.0, damage.effective_speed(actor));
           continue;
         }
-        if (actor.side === "player") { this._plot_marked = true; professions.on_turn_start(this, actor); this.pending = this.make_pending(actor); return; }
+        if (actor.side === "player") { this._plot_marked = true; this.pending = this.make_pending(actor); return; }
         this.enemy_act(actor, inserted);
       }
       this.pending = null;
@@ -452,6 +466,7 @@
         if (skill.special && skill.special.startsWith("attach_")) entry.actionLabel = "设蛊";
         const costLabel = this.cost_label(actor, skill);
         if (costLabel) entry.costLabel = costLabel;
+        entry.specialReady = this.special_ready(actor, skill);
         if (usable) {
           const has_damage = (skill.phys_rate + skill.magic_rate > 0) || damage_specials.includes(skill.special);
           if (has_damage && !["ally", "ally_group", "ally_all", "self"].includes(skill.scope)) {
@@ -522,7 +537,8 @@
     coeff_override(actor) {
       for (const p of this.players) {
         if (p.profession === "阵师" && p.passive === "hundun") {
-          if ((p.extra.arrays || []).length >= 6) return 1.50;
+          const arrs = (p.extra.arrays || []).length + ((p.extra.zhenji || 0) > 0 ? 1 : 0);
+          if (arrs >= 4) return 1.50;
         }
       }
       return null;
@@ -556,6 +572,37 @@
       }
       if (sp === "xueyuan") return { "血海": Math.trunc((actor.resources["血海"] || 0) * 0.8) };
       return {};
+    }
+
+    // 该技能在当前状态下是否会触发职业特殊机制（技能坞下划线提示）
+    special_ready(actor, skill) {
+      if (actor.side !== "player") return false;
+      const res = actor.resources;
+      const sp = skill.special;
+      const qi = Math.trunc(res["剑气"] || 0);
+      if (actor.extra.xushi) return true;
+      if (actor.profession === "剑仙") {
+        const spendsQi = ["yujian", "feixian", "xuanyin", "jianzhen", "tianjian", "jiankaitianmen"].includes(sp);
+        if (spendsQi && qi * 2 >= professions.cap_of(actor, "剑气")) return true;
+        if (sp === "feixian" || sp === "xuanyin") return qi >= 100;
+        if (sp === "tianjian") return qi > 400;
+        if (sp === "jianzhen" || sp === "jiankaitianmen") return qi >= 1;
+      }
+      if (actor.profession === "武夫") {
+        if (skill.id === "wu_die") return !!actor.extra.prev_spent_quangan;
+        if (skill.cost && skill.cost["拳罡"]) return (actor.extra.quanyi_stacks || 0) < 3;
+      }
+      if (actor.profession === "刀客" && skill.cost && skill.cost["刀芒"]) {
+        if (actor.buffs.some((b) => b.name === "藏刀")) return true;
+        if ((actor.extra.modao_stacks || 0) > 0) return true;
+      }
+      if (actor.profession === "天师" && skill.cost && skill.cost["符箓"]) {
+        if (actor.passive === "wulei") return true;
+        if ((actor.extra.fuzhen_stacks || 0) === 4) return true;
+      }
+      if (sp === "bamen") return (res["阵盘"] || 0) > 0;
+      if (sp === "buju") return this.enemies.some((e) => e.alive && e.intent && e.intent.action === "attack");
+      return false;
     }
 
     // 剑仙等按下当前资源实时变化的消耗/获得文案（技能坞用）
@@ -655,17 +702,11 @@
     _finish_player_turn(actor, skill) {
       if (actor.alive) {
         let time_cost = skill.time_cost || Math.max(0.7, Math.min(2.0, skill.phys_rate + skill.magic_rate));
-        // 蓄势等 time_down 只作用于此后施放的技能：先结算并消耗，再跑回合末递减
-        for (const b of actor.buffs.slice()) {
-          if (b.kind === "time_down" && b.applied < this.action_count) {
-            time_cost -= b.value;
-            const i = actor.buffs.indexOf(b);
-            if (i >= 0) actor.buffs.splice(i, 1);
-          }
-        }
         this.end_turn(actor);
+        const spd = damage.effective_speed(actor) * (actor.extra.xushi_spd ? 0.75 : 1);
+        delete actor.extra.xushi_spd;
         time_cost = Math.max(0.3, time_cost);
-        actor.next_time = this.time + turn_gap(time_cost, damage.effective_speed(actor));
+        actor.next_time = this.time + turn_gap(time_cost, spd);
       }
       this.seq += 1;
       this.advance();
@@ -744,7 +785,13 @@
       if ((skill.special === "feixian" || skill.special === "xuanyin") && !spent["剑气"]) {
         p_rate = skill.phys_rate; m_rate = 0.0;
       }
-      const amp = this.amp_for(actor, skill, spent);
+      let amp = this.amp_for(actor, skill, spent);
+      if (actor.extra.xushi) {
+        amp += 0.30;
+        delete actor.extra.xushi;
+        actor.extra.xushi_spd = true;
+        this.log_text(`${actor.name} 蓄势：本次行动伤害 +30%，速度 −25%`);
+      }
       const coeff = this.coeff_override(actor);
       let total = 0;
       const special = skill.special;
@@ -833,8 +880,8 @@
       }
 
       if (skill.special === "xushi") {
-        this.add_buff(actor, "蓄势", "time_down", 0.20, 1);
-        this.log_text(`${actor.name} 蓄势待发：下一次技能时间系数 −0.2`);
+        actor.extra.xushi = true;
+        this.log_text(`${actor.name} 蓄势待发：下一次行动伤害 +30%、速度 −25%`);
       }
 
       professions.on_skill(this, actor, skill, targets.map((x) => x[0]), spent, total);
@@ -906,6 +953,23 @@
         this.deal_damage(t, amount, actor, element);
       }
       if (tag) this.log_text(`${tag}：对 ${main.name} 及其周围造成伤害`);
+    }
+
+    // 五雷正法：一道天雷命中主目标与相邻目标，按目标记录伤害与克制
+    thunder_strike(actor, main) {
+      const hits = [];
+      for (const [t, decay] of this.splash_targets(main, 1)) {
+        const [amount, info] = damage.damage_of(actor, t, 0.0, 0.25 * decay, "阳", 0, this.coeff_override(actor));
+        this.deal_damage(t, amount, actor, "阳");
+        hits.push({ name: t.name, amount, coeff: info.coeff, element: t.element });
+      }
+      if (!hits.length) return;
+      const names = hits.map((h) => h.name).join("、");
+      const same = hits.every((h) => h.amount === hits[0].amount);
+      const nums = same ? String(hits[0].amount) : hits.map((h) => h.amount).join("／");
+      const c = hits.find((h) => h.coeff !== 1);
+      const coeffText = c ? `（阳克${c.element} ×${c.coeff}）` : "";
+      this.log_text(`五雷正法：天雷劈下对 ${names} 造成了 ${nums} 点伤害${coeffText}`);
     }
 
     // ---- 敌人行动 ----
@@ -1056,8 +1120,9 @@
       boss.extra.puppet_seq = seq;
       const CN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
       const base = this.enemies.filter((e) => e.extra.puppet).length;
-      const hp = Math.ceil(boss.max_hp * (stage === 2 ? 0.025 : 0.01));
+      const hp = Math.ceil(boss.max_hp * (stage === 2 ? 0.025 : 0.01) * 1.75);
       const atk = Math.ceil(boss.qi * 0.8);
+      const made = [];
       for (let i = 0; i < count; i++) {
         const suffix = CN[base + i] || String(base + i + 1);
         const p = makeActor({
@@ -1070,11 +1135,23 @@
           },
         });
         p.next_time = this.time + 400;
-        this.enemies.push(p); this.actors.push(p);
+        made.push(p);
         enemy_mod.decide_puppet(this, p);
       }
+      // 傀儡均分在劫主上下两侧，保持头目被护在中间
+      const list = this.enemies.slice();
+      const bi = list.indexOf(boss);
+      const half = Math.ceil(made.length / 2);
+      const left = made.slice(0, half);
+      const right = made.slice(half);
+      const arranged = bi >= 0
+        ? [...list.slice(0, bi), ...left, boss, ...right, ...list.slice(bi + 1)]
+        : [...list, ...made];
+      const players = this.actors.filter((a) => a.side === "player");
+      this.enemies = arranged;
+      this.actors = [...players, ...arranged];
       this._sync_puppets();
-      this.log_text(`${boss.name} 召唤 ${count} 只傀儡`);
+      this.log_text(`${boss.name} 召唤 ${count} 只傀儡（分列两侧）`);
     }
 
     // ---- 辅助同步 ----
@@ -1090,7 +1167,7 @@
         }
       }
       host.extra.gu.push({
-        type: gtype, turns: 5,
+        type: gtype, turns: 5, applied: this.action_count,
         ling: damage.effective_stat(owner, "ling"),
         qi: damage.effective_stat(owner, "qi"),
       });
@@ -1131,7 +1208,7 @@
       if (!owner.extra.arrays) owner.extra.arrays = [];
       const old = owner.extra.arrays.find((a) => a.key === key);
       if (old) { this.refresh_arrays(owner); return false; }
-      owner.extra.arrays.push({ key, name, turns });
+      owner.extra.arrays.push({ key, name, turns, applied: this.action_count });
       this.refresh_arrays(owner);
       this.log_text(`${owner.name} 布置 ${name}（${turns} 回合）`);
       return true;
@@ -1147,12 +1224,13 @@
         const key = arr.key;
         if (key === "mihun") {
           for (const e of this.enemies_alive()) e.buffs.push({ name: "迷魂阵", kind: "speed", value: -0.10, turns: -1, applied: this.action_count, tag: "array" });
+          for (const p of this.players_alive()) p.buffs.push({ name: "迷魂阵", kind: "speed", value: 0.10, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "juling") {
           for (const p of this.players_alive()) p.buffs.push({ name: "聚灵阵", kind: "ling_pct", value: 0.25, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "shaji") {
           for (const p of this.players_alive()) p.buffs.push({ name: "杀机阵", kind: "damage_out", value: 0.10, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "huichun") {
-          for (const p of this.players_alive()) p.buffs.push({ name: "回春阵", kind: "heal_lost", value: 0.25, turns: -1, applied: this.action_count, tag: "array" });
+          for (const p of this.players_alive()) p.buffs.push({ name: "回春阵", kind: "heal_lost", value: 0.50, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "douzhuan") {
           for (const p of this.players_alive()) p.buffs.push({ name: "斗转星移阵", kind: "lifesteal", value: 0.20, turns: -1, applied: this.action_count, tag: "array" });
         } else if (key === "sancai") {
@@ -1196,7 +1274,12 @@
         damageReduce: round3(damage.total_reduce(a)),
         vulnerable: a.vulnerable.map((e) => e.to_dict()),
         amplify: a.amplify.map((e) => e.to_dict()),
-        buffs: a.buffs.map((b) => ({ name: b.name, kind: b.kind, value: b.value, turns: b.turns })),
+        buffs: (() => {
+          const list = a.buffs.map((b) => ({ name: b.name, kind: b.kind, value: b.value, turns: b.turns }));
+          const w = a.extra && a.extra.yaowu;
+          if (w && w.stacks > 0) list.push({ name: "药雾", kind: "yaowu", value: w.stacks, turns: w.turns });
+          return list;
+        })(),
         resources: Object.assign({}, a.resources),
         res: this.res_view(a),
         detail: this.detail_view(a),
@@ -1230,6 +1313,7 @@
         actors: this.actors.filter((a) => a.alive).map((a) => this.actor_dict(a)),
         pending: this.pending,
         log: this.log.slice(-60),
+        hits: this.hit_log.slice(-30),
         over: this.over, victory: this.victory,
         zhen: this.zhen_state(),
         guPanel: this.gu_panel(),

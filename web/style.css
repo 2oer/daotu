@@ -194,7 +194,8 @@ input, select {
   --enemy-tint: rgba(181, 86, 63, .05);
   --player-tint: rgba(91, 127, 166, .05);
 }
-.page.battle { padding-bottom: calc(152px + env(safe-area-inset-bottom)); }
+.page.battle { padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
+body.dock-collapsed .page.battle { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 
 /* 战斗布局：时间轴只挤压敌方区域，我方与日志保持全宽 */
 .foes-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -280,12 +281,71 @@ input, select {
 }
 .unit.targetable { cursor: pointer; border-color: var(--accent); }
 .unit.targetable:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(122,92,62,.14); }
+.unit.picked {
+  opacity: .8;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(122,92,62,.5);
+}
+.unit.picked:hover {
+  box-shadow: 0 0 0 2px rgba(122,92,62,.5);
+  transform: none;
+}
+.unit.in-range {
+  border-color: rgba(122,92,62,.55);
+  box-shadow: inset 0 0 0 1px rgba(122,92,62,.3);
+  opacity: .94;
+}
+.foes, .party { position: relative; }
+.range-box {
+  position: absolute;
+  border: 2px solid rgba(122,92,62,.45);
+  border-radius: 14px;
+  pointer-events: none;
+}
 .unit.targetable::before {
   content: "◈ 点击施术"; position: absolute; right: 10px; top: -8px;
   font-size: 9px; color: #fff; background: var(--accent); padding: 1px 6px; border-radius: 999px;
 }
 .unit.dead { opacity: .32; filter: grayscale(.6); }
 .unit.dead .bar, .unit.dead .intent { display: none; }
+
+/* 受伤动画：友方红、敌方按属性金/蓝/棕，0.25s */
+.unit.hit-friend { animation: hit-friend .25s ease-out; }
+.unit.hit-yang { animation: hit-yang .25s ease-out; }
+.unit.hit-yin { animation: hit-yin .25s ease-out; }
+.unit.hit-harmony { animation: hit-harmony .25s ease-out; }
+@keyframes hit-friend {
+  from { background: #ffe1dd; border-color: #d9534f; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-yang {
+  from { background: #fff2d4; border-color: #d4a63c; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-yin {
+  from { background: #e1ebf8; border-color: #4f74ad; }
+  to { background: var(--card); border-color: var(--line); }
+}
+@keyframes hit-harmony {
+  from { background: #f0e6d8; border-color: #9a7b52; }
+  to { background: var(--card); border-color: var(--line); }
+}
+.dmg-float {
+  position: absolute; right: 10px; top: 4px; z-index: 6;
+  font-weight: 800; font-size: 17px; pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(255,255,255,.8);
+  animation: dmg-fly 1s ease-out forwards;
+}
+.dmg-float.dmg-red { color: #c0392b; }
+.dmg-float.dmg-yang { color: #b8860b; }
+.dmg-float.dmg-yin { color: #3d6fb4; }
+.dmg-float.dmg-harmony { color: #8a6a45; }
+@keyframes dmg-fly {
+  0% { opacity: 0; transform: translateY(6px) scale(.92); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px) scale(1.06); }
+}
 .unit .head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
 .unit .name-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .unit .name { font-weight: 600; }
@@ -414,6 +474,7 @@ input, select {
 }
 .skill-btn .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .skill-btn .nm { font-weight: 600; }
+.skill-btn .nm.special { border-bottom: 2px solid #9ad9b0; padding-bottom: 1px; }
 .skill-btn .nm .lock { font-size: 10px; color: var(--muted); font-weight: 400; margin-left: 3px; }
 .skill-btn .cost { font-size: 10px; color: var(--qi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .skill-btn .cost.gain { color: var(--accent); }
@@ -434,6 +495,15 @@ input, select {
 .skill-btn.elem-阳::before { background: var(--yang); }
 .skill-btn.elem-调和::before { background: var(--harmony); }
 .dock-wait { text-align: center; font-size: 12px; color: var(--muted); padding: 12px 0; }
+.dock-toggle {
+  display: block; margin: 0 0 4px auto;
+  background: transparent; border: none; color: var(--muted);
+  font-family: inherit; font-size: 10px; padding: 1px 2px; cursor: pointer;
+}
+.dock-toggle:active { color: var(--accent); }
+.dock.collapsed .dock-actor,
+.dock.collapsed .skills,
+.dock.collapsed .dock-wait { display: none; }
 
 .log-wrap { margin-top: 10px; }
 .log-wrap summary { font-size: 12px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 5px; }

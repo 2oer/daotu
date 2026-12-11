@@ -100,3 +100,7 @@ Initialization, complete-index generation, Header generation, Entries generation
 
 Do not preload, guess, or reconstruct these specialized workflows. The relevant Guide, tool descriptions, model Prompt, and CLI help provide platform invocation, request format, batch limits, approval rules, index-format details, and recovery steps as needed.
 <!-- aoci:end -->
+
+## 项目规则
+
+- 定位代码时，先读 `机制实现记录.md`，或使用 AOCI 查询；确认文件与符号后再改源码，不凭记忆改动。

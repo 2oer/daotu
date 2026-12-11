@@ -30,8 +30,9 @@
       engine.gain_res(actor, "计谋", 10);
     } else if (prof === "蛊巫") {
       if (actor.passive === "gongsheng") {
+        actor.extra.gongsheng = true;
         actor.max_hp = damage.max_hp_of(actor);
-        engine.attach_gu(actor, "共生蛊", actor);
+        engine.add_buff(actor, "共生蛊", "gongsheng", 1, -1, "gongsheng");
       }
     } else if (prof === "医者") {
       engine.hulu_cap = Math.trunc(engine.players.reduce((s, p) => s + damage.max_hp_of(p), 0) * 1.2);
@@ -52,8 +53,9 @@
       }
     }
     if (actor.profession === "阵师") {
-      // 阵盘自生：每回合开始固定 +1，聚灵阵在守再 +1
-      const gain = 1 + (engine.has_array(actor, "juling") ? 1 : 0);
+      // 阵盘自生：每回合开始固定 +1，聚灵阵在守再 +1；天地为阵基使获取量翻倍
+      let gain = 1 + (engine.has_array(actor, "juling") ? 1 : 0);
+      if (actor.passive === "tiandi") gain *= 2;
       engine.gain_res(actor, "阵盘", gain);
       engine.log_text(`${actor.name} 阵盘运转：+${gain} 阵盘`);
     }
@@ -67,7 +69,7 @@
         engine.spend_res(actor, "符箓", 3);
         engine.add_buff(actor, "金光咒", "reduce", 0.25, 1);
         actor.extra.retaliate = 0.80;
-        _fulu_spent(engine, actor);
+        _fulu_spent(engine, actor, 3);
       }
     } else if (prof === "医者") {
       _medic_turn_end(engine, actor);
@@ -128,10 +130,10 @@
         }
         engine.sync_gu(target);
       }
-      if (attacker.passive === "taiji") engine.gain_res(attacker, "拳罡", 1);
+      if (attacker.passive === "taiji") engine.gain_res(attacker, "拳罡", 4);
     }
     if (target && target.side === "player") {
-      if (target.passive === "taiji") engine.gain_res(target, "拳罡", 1);
+      if (target.passive === "taiji") engine.gain_res(target, "拳罡", 4);
       if (target.extra.retaliate && attacker && attacker.alive) {
         const dmg = damage.ceil(damage.effective_stat(target, "ling") * 0.80);
         engine.deal_damage(attacker, dmg, target, "阳");
@@ -139,24 +141,25 @@
     }
   }
 
-  function _fulu_spent(engine, actor) {
-    const stacks = (actor.extra.fuzhen_stacks || 0) + 1;
-    engine.log_text(`${actor.name} 消耗符箓，符阵叠至 ${stacks} 层`);
-    if (stacks < 5) {
-      actor.extra.fuzhen_stacks = stacks;
-      engine.add_buff(actor, "符阵", "fuzhen", stacks, -1);
-      return;
+  // 符阵：按实际消耗的符箓点数叠层（不是按技能次数）
+  function _fulu_spent(engine, actor, n) {
+    const add = Math.max(1, Math.trunc(n || 1));
+    let stacks = (actor.extra.fuzhen_stacks || 0) + add;
+    engine.log_text(`${actor.name} 消耗 ${add} 符箓，符阵叠至 ${stacks} 层`);
+    while (stacks >= 5) {
+      stacks -= 5;
+      const enemies = engine.enemies_alive();
+      let total = 0;
+      for (const e of enemies) {
+        const [amount] = damage.damage_of(actor, e, 0.0, 1.0, "阳", 0, engine.coeff_override(actor));
+        total += amount;
+        engine.deal_damage(e, amount, actor, "阳");
+      }
+      engine.log_text(`符阵 5 层爆发：对 ${enemies.length} 名敌人各造成 100% 阳属性法伤，总计 ${total} 点`);
     }
-    actor.extra.fuzhen_stacks = 0;
+    actor.extra.fuzhen_stacks = stacks;
     actor.buffs = actor.buffs.filter((b) => b.name !== "符阵");
-    const enemies = engine.enemies_alive();
-    let total = 0;
-    for (const e of enemies) {
-      const [amount] = damage.damage_of(actor, e, 0.0, 1.0, "阳", 0, engine.coeff_override(actor));
-      total += amount;
-      engine.deal_damage(e, amount, actor, "阳");
-    }
-    engine.log_text(`符阵 5 层爆发：对 ${enemies.length} 名敌人各造成 100% 阳属性法伤，总计 ${total} 点`);
+    if (stacks > 0) engine.add_buff(actor, "符阵", "fuzhen", stacks, -1);
   }
 
   function on_skill(engine, actor, skill, targets, spent, total_damage) {
@@ -197,10 +200,10 @@
         const enemies = engine.enemies_alive();
         if (!enemies.length) break;
         const main = enemies[0];
-        engine.extra_hit(actor, main, 0.0, 0.25, "阳", 1, "天雷");
+        engine.thunder_strike(actor, main);
       }
     }
-    if (prof === "天师" && spent["符箓"]) _fulu_spent(engine, actor);
+    if (prof === "天师" && spent["符箓"]) _fulu_spent(engine, actor, spent["符箓"]);
 
     if (prof === "医者") _medic_skill(engine, actor, skill, targets, total_damage);
     else if (prof === "蛊巫") _gu_skill(engine, actor, skill, targets);
@@ -222,6 +225,7 @@
       const w = actor.extra.yaowu || (actor.extra.yaowu = { stacks: 0, turns: 0 });
       w.stacks = Math.min(8, w.stacks + add);
       w.turns = 3;
+      w.applied = engine.action_count;
     }
     if (sp === "renxin") {
       const pool = Math.floor((actor.resources["悬壶"] || 0) / 2);
@@ -247,23 +251,27 @@
         for (const e of enemies) engine.deal_damage(e, share, actor, "阴");
         engine.log_text(`药雾 ${stacks} 层：对 ${enemies.length} 名敌人各造成 ${share} 点阴属性法伤`);
       }
-      engine.gain_res(actor, "悬壶", stacks * 150, engine.hulu_cap);
-      w.turns -= 1;
-      if (w.turns <= 0) w.stacks = 0;
+      engine.gain_res(actor, "悬壶", stacks * Math.ceil(damage.max_hp_of(actor) * 0.20), engine.hulu_cap);
+      if (w.applied !== engine.action_count) {
+        w.turns -= 1;
+        if (w.turns <= 0) w.stacks = 0;
+      }
     }
-    if (actor.passive === "jishi") _jishi_water(engine, actor);
-    else _water_fill(engine, actor);
     if (actor.passive === "sandu") {
-      const pool = actor.resources["悬壶"] || 0;
-      const convert = Math.min(Math.trunc(pool * 0.40), Math.trunc(engine.hulu_cap * 0.40));
+      const pool = Math.max(0, Math.trunc(actor.resources["悬壶"] || 0));
+      const convert = Math.trunc(pool * 0.30);
       const enemies = engine.enemies_alive();
       if (convert > 0 && enemies.length) {
         actor.resources["悬壶"] = pool - convert;
         const share = Math.floor(convert / enemies.length);
         for (const e of enemies) engine.deal_damage(e, share, actor, "阴");
-        engine.log_text(`是药三分毒：${convert} 悬壶转化为法伤，均摊 ${share}`);
+        engine.log_text(`是药三分毒：${convert} 悬壶转化为法伤，均摊 ${share}；剩余 ${actor.resources["悬壶"]} 悬壶用于治疗`);
       }
+      _water_fill(engine, actor);
+      return;
     }
+    if (actor.passive === "jishi") _jishi_water(engine, actor);
+    else _water_fill(engine, actor);
   }
 
   function _pct(actor) {
@@ -277,30 +285,45 @@
     if (pool <= 0 || !members.length) return;
     let target = members[0];
     for (const m of members.slice(1)) {
-      const hp = m.extra.huaxue ? (m.resources["血海"] || 0) : m.hp;
-      const low = target.extra.huaxue ? (target.resources["血海"] || 0) : target.hp;
-      if (hp < low || (hp === low && m.slot < target.slot)) target = m;
+      const d = _pct(m) - _pct(target);
+      if (d < -1e-9 || (Math.abs(d) <= 1e-9 && m.slot < target.slot)) target = m;
     }
-    let healed = 0, spent = 0;
-    if (target.extra.huaxue) {
-      // 化血保留友方恢复效率 50%；有效生命以血海计，最高补至最大生命
-      const before = target.resources["血海"] || 0;
-      const missing = Math.max(0, target.max_hp - before);
-      const used = Math.min(pool, missing * 2);
-      target.resources["血海"] = Math.min(cap_of(target, "血海"), before + Math.trunc(used / 2));
-      healed = target.resources["血海"] - before;
-      spent = healed * 2;
-    } else {
-      const before = target.hp;
-      engine.heal_unit(target, pool);
-      healed = target.hp - before;
-      spent = healed;
+    if (_pct(target) >= 1.0) {
+      engine.log_text(`济世：我方生命均满，保留 ${pool} 悬壶`);
+      return;
     }
-    const overflow = Math.max(0, pool - spent);
-    const shield = Math.trunc(overflow * 0.25);
-    target.shield += shield;
-    healer.resources["悬壶"] = 0;
-    engine.log_text(`济世：${target.name} 恢复 ${healed} 点${target.extra.huaxue ? "血海" : "生命"}，消耗全部 ${pool} 悬壶；溢出 ${overflow}，转化 ${shield} 护盾`);
+    const huaxue = !!target.extra.huaxue;
+    const cost = huaxue ? 2 : 1;
+    const cur = huaxue ? (target.resources["血海"] || 0) : target.hp;
+    const missing = Math.max(0, target.max_hp - cur);
+    const healWater = Math.min(pool, Math.trunc(missing * cost));
+    let healed = 0;
+    if (healWater > 0) {
+      if (huaxue) {
+        const before = target.resources["血海"] || 0;
+        target.resources["血海"] = Math.min(cap_of(target, "血海"), before + Math.trunc(healWater / cost));
+        healed = target.resources["血海"] - before;
+      } else {
+        const before = target.hp;
+        engine.heal_unit(target, healWater);
+        healed = target.hp - before;
+      }
+    }
+    let left = pool - healWater;
+    let shield = 0;
+    if (left > 0) {
+      const shieldCap = Math.trunc(target.max_hp * 0.50);
+      shield = Math.min(Math.trunc(left / cost), shieldCap);
+      if (shield > 0) {
+        target.shield += shield;
+        left -= shield * cost;
+      }
+    }
+    healer.resources["悬壶"] = left;
+    const parts = [`济世：${target.name} 恢复 ${healed} 点${huaxue ? "血海" : "生命"}`];
+    if (shield > 0) parts.push(`溢出转化 ${shield} 护盾`);
+    parts.push(`保留 ${left} 悬壶`);
+    engine.log_text(parts.join("，"));
   }
 
   function _water_fill(engine, healer) {
@@ -395,7 +418,7 @@
       } else if (g.type === "回灵蛊") {
         engine.add_buff(actor, "回灵蛊", "ling_pct", 0.06, 2);
       }
-      if (g.type !== "共生蛊") {
+      if (g.type !== "共生蛊" && g.applied !== engine.action_count) {
         g.turns -= 1;
         if (g.turns <= 0) {
           const i = actor.extra.gu.indexOf(g);
@@ -409,14 +432,11 @@
   // ---- 阵师 ----
   const ARRAY_BASE = { mihun: 2, juling: 3, shaji: 2, huichun: 5, douzhuan: 1, sancai: 1 };
   const ARRAY_MAX = 8;               // 大阵硬上限（阵基不计入）；混沌分化按事件描述另取6座判定
-  const HUNDUN_NEED = 6;             // 混沌分化：同时在守6座大阵即触发
-  const ZHENJI_TURNS = 3;            // 阵基持续 3 回合，期间其余大阵不衰减
+  const HUNDUN_NEED = 4;             // 混沌分化：同时在守4座大阵即触发
 
-  // 阵法持续时间统一换算：基础 + 天地为阵基(+3)
+  // 阵法持续时间：基础值，天地为阵基不再延长
   function _array_turns(actor, key) {
-    let t = ARRAY_BASE[key] || 1;
-    if (actor.passive === "tiandi") t += 3;
-    return t;
+    return ARRAY_BASE[key] || 1;
   }
 
   function _array_skill(engine, actor, skill) {
@@ -424,8 +444,10 @@
     if (special.startsWith("array_")) {
       const key = special.slice(6);
       if (key === "zhenji") {
-        actor.extra.zhenji = ZHENJI_TURNS;
-        engine.log_text(`${actor.name} 立起阵基（${ZHENJI_TURNS} 回合）：阵基在守时大阵不衰减`);
+        const before = actor.extra.zhenji || 0;
+        actor.extra.zhenji = Math.min(12, before + 3);
+        actor.extra.zhenji_applied = engine.action_count;
+        engine.log_text(`${actor.name} 立起阵基（剩余 ${actor.extra.zhenji} 回合）：重复布置叠加，上限 12 回合`);
         return;
       }
       const arrays = actor.extra.arrays || (actor.extra.arrays = []);
@@ -438,22 +460,17 @@
       if (!isNew) {
         // 同阵重布：刷新为完整持续时间，而不是取 max 白白浪费一回合
         const arr = arrays.find((a) => a.key === key);
-        if (arr) arr.turns = t;
+        if (arr) { arr.turns = t; arr.applied = engine.action_count; }
         engine.refresh_arrays(actor);
       }
       engine.log_text(`${isNew ? "布下" : "重布"}${skill.name}：持续 ${t} 回合（阵中 ${arrays.length}/${ARRAY_MAX} 座）`);
       return;
     }
     if (special === "bamen") {
-      const arrays = actor.extra.arrays || [];
-      const arrayCount = arrays.length;
       const discCount = Math.max(0, Math.trunc(actor.resources["阵盘"] || 0));
-      if (!arrayCount && !discCount) { engine.log_text("八门齐开：阵中无阵、盘内无盘，八门虚设"); return; }
+      if (!discCount) { engine.log_text("八门齐开：盘内无阵盘，八门虚设"); return; }
       actor.resources["阵盘"] = 0;
-      actor.extra.arrays = [];
-      engine.refresh_arrays(actor);
-      // 基础倍率60% + (在场大阵 + 消耗阵盘) × 10%，总倍率上限500%
-      const mult = Math.min(5.0, 0.60 + 0.10 * (arrayCount + discCount));
+      const mult = Math.min(5.0, 0.60 + 0.10 * discCount);
       const enemies = engine.enemies_alive();
       if (enemies.length) {
         const coeff = engine.coeff_override(actor) || undefined;
@@ -462,7 +479,7 @@
           engine.deal_damage(e, r[0], actor, "调和");
         }
       }
-      engine.log_text(`八门齐开：耗尽${discCount}枚阵盘、撤去${arrayCount}座大阵，总倍率${Math.trunc(mult * 100)}%，对全体敌人各造成调和法伤`);
+      engine.log_text(`八门齐开：耗尽${discCount}枚阵盘（大阵保留），总倍率${Math.trunc(mult * 100)}%，对全体敌人各造成调和法伤`);
     }
   }
 
@@ -470,13 +487,18 @@
   function _array_tick(engine, actor) {
     const arrays = actor.extra.arrays || [];
     if ((actor.extra.zhenji || 0) > 0) {
-      actor.extra.zhenji -= 1;
-      if (actor.extra.zhenji <= 0) {
-        delete actor.extra.zhenji;
-        engine.log_text("阵基消散，大阵恢复衰减");
+      // 施放当回合不扣时长
+      if (actor.extra.zhenji_applied !== engine.action_count) {
+        actor.extra.zhenji -= 1;
+        if (actor.extra.zhenji <= 0) {
+          delete actor.extra.zhenji;
+          delete actor.extra.zhenji_applied;
+          engine.log_text("阵基消散，大阵恢复衰减");
+        }
       }
     } else {
       for (const arr of arrays.slice()) {
+        if (arr.applied === engine.action_count) continue;
         arr.turns -= 1;
         if (arr.turns <= 0) {
           const i = arrays.indexOf(arr);
@@ -492,7 +514,7 @@
       for (const m of members) {
         const lost = m.max_hp - m.hp;
         if (lost <= 0) continue;
-        const amt = Math.trunc(lost * 0.25);
+        const amt = Math.trunc(lost * 0.50);
         engine.heal_unit(m, amt);
         total += amt;
       }
@@ -529,6 +551,7 @@
     for (const e of engine.enemies) {
       if (!e.alive || !e.extra || !e.extra.plots || !e.extra.plots.length) continue;
       for (const p of e.extra.plots.slice()) {
+        if (p.applied === engine.action_count) continue;
         p.turns -= 1;
         if (p.turns <= 0) _plot_expire(engine, e, p.key);
       }
@@ -595,8 +618,8 @@
         if (!t.extra.plots) t.extra.plots = [];
         // 同种谋划不叠加，刷新为最长持续时间
         const old = t.extra.plots.find((x) => x.key === key && x.owner === actor.id);
-        if (old) old.turns = Math.max(old.turns, turns);
-        else t.extra.plots.push({ key, turns, owner: actor.id });
+        if (old) { old.turns = Math.max(old.turns, turns); old.applied = engine.action_count; }
+        else t.extra.plots.push({ key, turns, owner: actor.id, applied: engine.action_count });
         if (!t.buffs.some((b) => b.name === PLOT_NAME[key])) engine.add_buff(t, PLOT_NAME[key], "plot", 0, turns);
         engine.sync_plots(t);
         applied++;
